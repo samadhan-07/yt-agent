@@ -30,12 +30,12 @@ def _format_caption_word(token):
     return token.replace("{", "").replace("}", "").strip()
 
 
-def make_ass(words, path, group=4, top=False, mute_windows=None):
+def make_ass(words, path, group=3, top=False, mute_windows=None):
     is_vertical = H > W
     if is_vertical:
-        # Keep captions above YouTube Shorts bottom overlay and clear of right-side icons
-        align, marginv = (8, 180) if top else (2, 420)
-        margin_l, margin_r, font_size = 90, 160, 48
+        # Bold, 3-word mobile captions centered safely above Shorts bottom & right UI overlays
+        align, marginv = (8, 180) if top else (2, 430)
+        margin_l, margin_r, font_size = 85, 160, 56
     else:
         align, marginv = (8, 64) if top else (2, 64)
         margin_l, margin_r, font_size = 140, 140, 40
@@ -51,7 +51,7 @@ PlayResY: {H}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font},{font_size},&H00F2EFE9,&H000000FF,&H80141820,&H64000000,1,0,0,0,100,100,0.4,0,1,2.5,1,{align},{margin_l},{margin_r},{marginv},1
+Style: Default,{font},{font_size},&H00F8F5EE,&H000000FF,&H9610141C,&H78000000,1,0,0,0,100,100,0.5,0,1,3,1.5,{align},{margin_l},{margin_r},{marginv},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -64,7 +64,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             continue
         start = chunk[0][1]
         raw_end = words[i + group][1] if i + group < len(words) else chunk[-1][2] + 0.25
-        end = max(raw_end, start + 0.35)
+        end = max(raw_end, start + 0.30)
         mid = 0.5 * (start + end)
 
         # Skip bottom subtitles while a full-screen quote card is displayed
@@ -76,21 +76,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def _motion(i, n, visual_type="illustration"):
-    """Gentle Ken Burns motion tailored to scene type (minimal zoom on quote cards)."""
+    """Dynamic Ken Burns motion tuned for fast 3.5-second vertical Shorts cuts."""
     if visual_type == "quote":
-        return f"1.00+0.025*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
+        return f"1.00+0.03*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
     mode = i % 4
     if mode == 0:
-        return f"1.02+0.07*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
+        return f"1.02+0.09*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
     if mode == 1:
-        return f"1.09-0.07*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
+        return f"1.11-0.09*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
     if mode == 2:
-        return f"1.05+0.04*on/{n}", f"(iw-iw/zoom)*on/{n}", "(ih-ih/zoom)/2"
-    return f"1.05+0.04*on/{n}", f"(iw-iw/zoom)*(1-on/{n})", "(ih-ih/zoom)/2"
+        return f"1.06+0.05*on/{n}", f"(iw-iw/zoom)*on/{n}", "(ih-ih/zoom)/2"
+    return f"1.06+0.05*on/{n}", f"(iw-iw/zoom)*(1-on/{n})", "(ih-ih/zoom)/2"
 
 
 def scene_durations(scenes, words, total_dur):
-    """Cut each visual when its corresponding narration begins."""
+    """Cut each visual right when its corresponding narration begins."""
+    min_scene_dur = 1.1 if H > W else 1.5
     if words and len(words) >= len(scenes):
         counts = [max(len(s["text"].split()), 1) for s in scenes]
         total, n, acc, cuts = sum(counts), len(words), 0, []
@@ -99,7 +100,7 @@ def scene_durations(scenes, words, total_dur):
             k = min(max(int(round(acc / total * n)), 1), n - 1)
             cuts.append(words[k][1])
         starts, ends = [0.0] + cuts, cuts + [total_dur]
-        durs = [max(e - s, 1.5) for s, e in zip(starts, ends)]
+        durs = [max(e - s, min_scene_dur) for s, e in zip(starts, ends)]
         scale = total_dur / sum(durs)
         return [d * scale for d in durs]
     chars = [max(len(s["text"]), 1) for s in scenes]
@@ -172,7 +173,7 @@ def render(
     durs=None,
     subtitles=True,
     music_mood=None,
-    music_volume=0.11,
+    music_volume=0.12,
 ):
     workdir = pathlib.Path(workdir).resolve()
     if durs is None:
@@ -196,12 +197,13 @@ def render(
 
         n = max(int(round(d * FPS)), 2)
         z, x, y = _motion(i, n, visual_type=vtype)
-        fade_out_st = max(0.1, d - 0.45)
+        fade_d = 0.25 if H > W else 0.45
+        fade_out_st = max(0.1, d - fade_d)
         vf = (
             f"scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
             f"crop={W * 3 // 2}:{H * 3 // 2},"
             f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={W}x{H}:fps={FPS},"
-            f"fade=t=in:st=0:d=0.45,fade=t=out:st={fade_out_st:.2f}:d=0.45,"
+            f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
             f"setsar=1,format=yuv420p"
         )
         seg = f"seg{i}.mp4"
@@ -269,11 +271,11 @@ def render(
         "equalizer=f=3800:t=q:w=1.5:g=-2.0,"
         "acompressor=threshold=0.125:ratio=3:attack=10:release=120[v]"
     )
-    fade_out_music = max(0.5, total_dur - 3.0)
+    fade_out_music = max(0.5, total_dur - 2.0)
     vol = float(music_volume)
     fc.append(
         f"{voice_chain};"
-        f"[{music_idx}:a]volume={vol:.3f},afade=t=in:st=0:d=2.0,afade=t=out:st={fade_out_music:.2f}:d=3.0[m];"
+        f"[{music_idx}:a]volume={vol:.3f},afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_music:.2f}:d=2.0[m];"
         "[v][m]amix=inputs=2:duration=first:dropout_transition=3,"
         "loudnorm=I=-14:TP=-1.5:LRA=9[a]"
     )
