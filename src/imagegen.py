@@ -50,10 +50,11 @@ def _load_font(size: int, italic: bool = False):
 
 
 def render_quote_card(
-    quote_text: str, author: str, dest: str, seed: int, width: int = 1920, height: int = 1080
+    quote_text: str, author: str, dest: str, seed: int, width: int = 1080, height: int = 1920
 ) -> str:
     """Render an atmospheric minimalist quote card with subtle film grain."""
     c_outer, c_inner, accent = QUOTE_PALETTES[seed % len(QUOTE_PALETTES)]
+    is_vertical = height > width
 
     y = np.linspace(-1.0, 1.0, height)[:, None]
     x = np.linspace(-1.0, 1.0, width)[None, :]
@@ -70,26 +71,30 @@ def render_quote_card(
     img = Image.fromarray(bg, mode="RGB")
     draw = ImageDraw.Draw(img)
 
-    pad = 68
+    pad_x = 72
+    pad_top = 180 if is_vertical else 68
+    pad_bottom = 380 if is_vertical else 68
     border_col = tuple(min(255, int(c * 1.45)) for c in c_inner)
-    draw.rectangle([pad, pad, width - pad, height - pad], outline=border_col, width=2)
+    draw.rectangle([pad_x, pad_top, width - pad_x, height - pad_bottom], outline=border_col, width=2)
 
-    q_font = _load_font(54, italic=False)
-    a_font = _load_font(30, italic=True)
+    q_font = _load_font(52 if is_vertical else 54, italic=False)
+    a_font = _load_font(32 if is_vertical else 30, italic=True)
 
     raw_quote = quote_text.strip().strip('"“”')
     cleaned = f"“{raw_quote}”"
-    wrapped_lines = textwrap.wrap(cleaned, width=38)
+    wrap_cols = 24 if is_vertical else 38
+    wrapped_lines = textwrap.wrap(cleaned, width=wrap_cols)
 
     line_heights = []
     for line in wrapped_lines:
         bbox = draw.textbbox((0, 0), line, font=q_font)
-        line_heights.append((bbox[3] - bbox[1]) + 22)
+        line_heights.append((bbox[3] - bbox[1]) + 24)
 
     total_text_h = sum(line_heights)
     author_gap = 48 if author else 0
     block_h = total_text_h + author_gap + (40 if author else 0)
-    cur_y = (height - block_h) // 2
+    safe_center_y = (pad_top + (height - pad_bottom)) // 2 if is_vertical else (height // 2)
+    cur_y = safe_center_y - (block_h // 2)
 
     rule_w = 110
     draw.line(
@@ -120,11 +125,12 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not pexels_key:
         return None
+    orientation = "portrait" if height > width else "landscape"
     try:
         r = requests.get(
             "https://api.pexels.com/v1/search",
             headers={"Authorization": pexels_key},
-            params={"query": query, "orientation": "landscape", "per_page": 10},
+            params={"query": query, "orientation": orientation, "per_page": 10},
             timeout=30,
         )
         r.raise_for_status()
@@ -162,8 +168,8 @@ def generate(
     seed,
     model="flux",
     delay=16,
-    width=1920,
-    height=1080,
+    width=1080,
+    height=1920,
     visual_type="illustration",
     quote_text="",
     quote_author="",
@@ -221,7 +227,7 @@ def generate(
 
 
 def make_thumbnail(bg_image_path: str, hook_text: str, dest: str) -> str:
-    """Create a 1280x720 high-contrast YouTube thumbnail from Scene 1's artwork."""
+    """Create a 1280x720 preview/cover image from Scene 1's artwork."""
     tw, th = 1280, 720
     base = Image.open(bg_image_path).convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
     base = ImageEnhance.Contrast(base).enhance(1.18)
