@@ -1,7 +1,7 @@
 import os, pathlib, random, subprocess
 from PIL import Image
 
-W, H, FPS = 1920, 1080, 30
+W, H, FPS = 1080, 1920, 30
 MUSIC_DIR = pathlib.Path("assets/music")
 MUSIC_EXT = {".mp3", ".wav", ".m4a", ".ogg"}
 
@@ -30,8 +30,16 @@ def _format_caption_word(token):
     return token.replace("{", "").replace("}", "").strip()
 
 
-def make_ass(words, path, group=7, top=False, mute_windows=None):
-    align, marginv = (8, 64) if top else (2, 64)
+def make_ass(words, path, group=4, top=False, mute_windows=None):
+    is_vertical = H > W
+    if is_vertical:
+        # Keep captions above YouTube Shorts bottom overlay and clear of right-side icons
+        align, marginv = (8, 180) if top else (2, 420)
+        margin_l, margin_r, font_size = 90, 160, 48
+    else:
+        align, marginv = (8, 64) if top else (2, 64)
+        margin_l, margin_r, font_size = 140, 140, 40
+
     lang = os.environ.get("VIDEO_LANGUAGE", "en").lower()
     font = "Noto Sans Devanagari" if lang in ("hi", "hindi") else "DejaVu Sans"
     mute_windows = mute_windows or []
@@ -43,7 +51,7 @@ PlayResY: {H}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font},40,&H00F2EFE9,&H000000FF,&H80141820,&H64000000,0,0,0,0,100,100,0.4,0,1,2,1,{align},140,140,{marginv},1
+Style: Default,{font},{font_size},&H00F2EFE9,&H000000FF,&H80141820,&H64000000,1,0,0,0,100,100,0.4,0,1,2.5,1,{align},{margin_l},{margin_r},{marginv},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -101,7 +109,6 @@ def scene_durations(scenes, words, total_dur):
 def _synthesize_ambient_fallback(workdir: pathlib.Path, duration: float) -> pathlib.Path:
     """Generate a warm, low-pass filtered ambient harmonic pad if assets/music/ has no tracks."""
     fallback = workdir / "ambient_pad.wav"
-    # Warm D-minor9 / F-major7 harmonic drone with slow breathing modulation
     expr = (
         "0.28*sin(2*PI*146.83*t)*(0.7+0.3*sin(2*PI*0.07*t))+"
         "0.24*sin(2*PI*220.00*t)*(0.7+0.3*sin(2*PI*0.05*t+1.1))+"
@@ -157,11 +164,11 @@ def render(
     out_name="final.mp4",
     char_pattern=None,
     char_size=180,
-    char_bottom=60,
+    char_bottom=400,
     cta_png=None,
     cta_mode="end",
     cta_seconds=4.0,
-    cta_bottom=80,
+    cta_bottom=400,
     durs=None,
     subtitles=True,
     music_mood=None,
@@ -272,16 +279,19 @@ def render(
     )
     amap = "[a]"
 
+    safe_floor = 380 if H > W else 60
     cur = "0:v"
     if char_pattern:
-        ox, oy = W - char_size - 60, H - char_size - char_bottom
+        eff_char_bottom = max(int(char_bottom), safe_floor)
+        ox, oy = W - char_size - 60, H - char_size - eff_char_bottom
         fc.append(f"[{cur}][{char_idx}:v]overlay={ox}:{oy}:format=auto[vc]")
         cur = "vc"
     if cta_png:
         cw, ch = Image.open(cta_png).size
+        eff_cta_bottom = max(int(cta_bottom), safe_floor)
         start_t = max(0.0, total_dur - float(cta_seconds)) if cta_mode == "end" else 1.0
         fc.append(f"[{cta_idx}:v]format=rgba,fade=t=in:st={start_t:.2f}:d=0.4:alpha=1[cta]")
-        fc.append(f"[{cur}][cta]overlay={(W - cw) // 2}:{H - ch - cta_bottom}:format=auto[vk]")
+        fc.append(f"[{cur}][cta]overlay={(W - cw) // 2}:{H - ch - eff_cta_bottom}:format=auto[vk]")
         cur = "vk"
 
     if subtitles:
