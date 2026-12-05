@@ -1,18 +1,18 @@
 # ---- Channel / content ----
 series: "Quiet Thresholds"
-niche: "philosophical short stories, existential psychology, and literature-inspired thought experiments exploring meaning, time, loneliness, mortality, and the human condition"
-style_notes: "Calm, literary, and deeply empathetic. Open with an immediate, relatable human moment or inner paradox in the first 3 seconds, then swiftly connect it to timeless philosophy (Camus, Kierkegaard, Jung, Dostoevsky, Viktor Frankl, Alan Watts). Avoid hype, loud hooks, or preachy self-help clichés."
+niche: "philosophical short stories, existential psychology, and literature-inspired thought experiments exploring overthinking, meaning, time, loneliness, and the human condition"
+style_notes: "Calm, hypnotic, and deeply empathetic. Open mid-thought in the first 2 seconds with an irresistible psychological paradox or relatable inner struggle, maintain brisk poetic momentum, and end on a resonant line that loops seamlessly back into the opening sentence. Avoid greetings, hype, or preachy clichés."
 language: en                      # en / hi / es (workflow input can override this)
 voice: en-US-BrianMultilingualNeural
-target_seconds: 45                # 45-second YouTube Short (~115-130 words, 5-7 scenes)
+target_seconds: 35                # 35-second high-retention Short (~95 words, 9-11 fast scenes)
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
 
 # ---- Dynamic Visual Styles (used per scene type) ----
-visual_style: "flat 2D surrealist editorial vector illustration, muted slate blue and warm ochre color palette, minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, vertical 9:16, portrait composition, centered subject, no text, no captions, no logos"
-nature_style: "cinematic minimalist nature photography, misty pine forest, still lake reflections, moody twilight atmosphere, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
+visual_style: "flat 2D surrealist editorial vector illustration, deep midnight slate and glowing warm amber contrast, bold minimalist geometric focal object, dramatic rim lighting, subtle paper grain texture, vertical 9:16, portrait composition, centered subject, no text, no captions, no logos"
+nature_style: "cinematic minimalist nature photography, misty pine forest, still dark lake reflections, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
 
 # ---- Background Audio ----
-music_volume: 0.11                # subtle, low background level (11%) beneath narration
+music_volume: 0.12                # subtle background bed (12%) beneath narration
 
 # ---- LLM (Google AI Studio) ----
 gemini_models: ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
@@ -24,10 +24,10 @@ image_delay_seconds: 16           # anonymous tier ~1 req / 15 s; lower if POLLI
 # ---- YouTube ----
 privacy: public
 category_id: "27"                 # 27 = Education
-extra_tags: [shorts, philosophy, psychology, existentialism, meaning of life, storytelling]
+extra_tags: [shorts, philosophy, psychology, overthinking, existentialism, mindset]
 disclosure_line: "AI-assisted visuals and narration."
 
-# ---- Mascot disabled + meditative narrator voice ----
+# ---- Mascot disabled + crisp meditative narrator voice ----
 character:
   enabled: false
   size: 180
@@ -37,26 +37,26 @@ cartoon_voices:
   en: en-US-BrianMultilingualNeural
   es: es-ES-AlvaroNeural
 voice_pitch: "+0Hz"
-voice_rate: "-1%"
+voice_rate: "+5%"
 
 # ---- Narrative formats (rotates automatically every run) ----
 formats:
-  - "Philosophical Parable: tell a concise fictional micro-story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
-  - "Psychological Mirror: explore a subtle modern habit (overthinking, nostalgia, perfectionism) through Carl Jung or Viktor Frankl"
-  - "Thought Experiment: place the viewer inside a surreal metaphor about time, memory, or choice, then unpack its existential meaning"
-  - "Literary Reflection: weave a central idea from Dostoevsky, Kafka, or Tolstoy into a comforting modern reflection"
-  - "Eastern & Stoic Perspective: contrast the modern urge to control everything with Taoist, Zen, or Stoic acceptance"
+  - "Psychological Paradox: expose a hidden trap of overthinking, people-pleasing, or nostalgia in 35 seconds through Carl Jung or Viktor Frankl"
+  - "Micro-Parable: tell a 3-sentence story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
+  - "Surreal Thought Experiment: drop the viewer inside a vivid metaphor about time, memory, or choice and unpack its meaning"
+  - "Literary Mirror: distill a piercing insight from Dostoevsky, Kafka, or Tolstoy into a calming modern realization"
+  - "Stoic & Taoist Shift: contrast the modern urge to control everything with effortless Taoist, Zen, or Stoic acceptance"
 
 # ---- YouTube audience ----
 made_for_kids: false
 
-# ---- Scheduled release (2 daily slots for 2x/day automation) ----
+# ---- Scheduled release (peak lunch & night mobile windows in IST) ----
 schedule_publish: true
 publish_times_ist:
   - "12:30"
   - "21:00"
 
-# ---- End-screen banner disabled for clean cinematic fade-out ----
+# ---- End-screen banner disabled so the seamless loop hits cleanly ----
 cta:
   enabled: false
   mode: end
