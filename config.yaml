@@ -1,15 +1,15 @@
 # ---- Channel / content ----
 series: "Quiet Thresholds"
 niche: "philosophical short stories, existential psychology, and literature-inspired thought experiments exploring meaning, time, loneliness, mortality, and the human condition"
-style_notes: "Calm, literary, and deeply empathetic. Begin with a quiet, relatable human moment or fictional character facing an inner dilemma, then gradually zoom out to connect their experience to timeless philosophy (Camus, Kierkegaard, Jung, Dostoevsky, Viktor Frankl, Alan Watts). Avoid hype, loud hooks, or preachy self-help clichés."
+style_notes: "Calm, literary, and deeply empathetic. Open with an immediate, relatable human moment or inner paradox in the first 3 seconds, then swiftly connect it to timeless philosophy (Camus, Kierkegaard, Jung, Dostoevsky, Viktor Frankl, Alan Watts). Avoid hype, loud hooks, or preachy self-help clichés."
 language: en                      # en / hi / es (workflow input can override this)
 voice: en-US-BrianMultilingualNeural
-target_seconds: 90                # 90-second narrative essay (~235 words, 7-9 scenes)
+target_seconds: 45                # 45-second YouTube Short (~115-130 words, 5-7 scenes)
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
 
 # ---- Dynamic Visual Styles (used per scene type) ----
-visual_style: "flat 2D surrealist editorial vector illustration, muted slate blue and warm ochre color palette, minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, horizontal 16:9, no text, no captions, no logos"
-nature_style: "cinematic minimalist nature photography, misty pine forest, still lake reflections, moody twilight atmosphere, 35mm film grain, horizontal 16:9, no text, no people, no logos"
+visual_style: "flat 2D surrealist editorial vector illustration, muted slate blue and warm ochre color palette, minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, vertical 9:16, portrait composition, centered subject, no text, no captions, no logos"
+nature_style: "cinematic minimalist nature photography, misty pine forest, still lake reflections, moody twilight atmosphere, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
 
 # ---- Background Audio ----
 music_volume: 0.11                # subtle, low background level (11%) beneath narration
@@ -24,14 +24,14 @@ image_delay_seconds: 16           # anonymous tier ~1 req / 15 s; lower if POLLI
 # ---- YouTube ----
 privacy: public
 category_id: "27"                 # 27 = Education
-extra_tags: [philosophy, psychology, existentialism, meaning of life, storytelling]
+extra_tags: [shorts, philosophy, psychology, existentialism, meaning of life, storytelling]
 disclosure_line: "AI-assisted visuals and narration."
 
 # ---- Mascot disabled + meditative narrator voice ----
 character:
   enabled: false
   size: 180
-  bottom_margin: 60
+  bottom_margin: 400
 cartoon_voices:
   hi: hi-IN-SwaraNeural
   en: en-US-BrianMultilingualNeural
@@ -41,7 +41,7 @@ voice_rate: "-1%"
 
 # ---- Narrative formats (rotates automatically every run) ----
 formats:
-  - "Philosophical Parable: tell a quiet fictional story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
+  - "Philosophical Parable: tell a concise fictional micro-story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
   - "Psychological Mirror: explore a subtle modern habit (overthinking, nostalgia, perfectionism) through Carl Jung or Viktor Frankl"
   - "Thought Experiment: place the viewer inside a surreal metaphor about time, memory, or choice, then unpack its existential meaning"
   - "Literary Reflection: weave a central idea from Dostoevsky, Kafka, or Tolstoy into a comforting modern reflection"
@@ -61,4 +61,4 @@ cta:
   enabled: false
   mode: end
   seconds: 4
-  bottom_margin: 80
+  bottom_margin: 400
