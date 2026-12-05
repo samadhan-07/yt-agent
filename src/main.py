@@ -16,13 +16,13 @@ LANGS = {
 
 PHILOSOPHICAL_LOOK = (
     "flat 2D surrealist editorial vector illustration, muted slate blue and warm ochre color palette, "
-    "minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, horizontal 16:9, "
-    "no text, no captions, no logos"
+    "minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, vertical 9:16, "
+    "portrait composition, centered subject, no text, no captions, no logos"
 )
 
 NATURE_LOOK = (
     "cinematic minimalist nature photography, misty pine forest, still lake reflections, "
-    "moody twilight atmosphere, 35mm film grain, horizontal 16:9, no text, no people, no logos"
+    "moody twilight atmosphere, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
 )
 
 
@@ -207,11 +207,11 @@ def make_one(cfg, st, dry_run):
         work,
         char_pattern=pathlib.Path(char_pattern) if char_pattern else None,
         char_size=int(char_cfg.get("size", 180)),
-        char_bottom=int(char_cfg.get("bottom_margin", 60)),
+        char_bottom=int(char_cfg.get("bottom_margin", 400)),
         cta_png=cta_png,
         cta_mode=cta_cfg.get("mode", "end"),
         cta_seconds=float(cta_cfg.get("seconds", 4)),
-        cta_bottom=int(cta_cfg.get("bottom_margin", 80)),
+        cta_bottom=int(cta_cfg.get("bottom_margin", 400)),
         durs=durs,
         subtitles=bool(cfg.get("subtitles", True)),
         music_mood=data.get("music_mood"),
@@ -229,7 +229,7 @@ def make_one(cfg, st, dry_run):
         except Exception as e:
             print(f"WARN: thumbnail generation skipped ({e!r})", file=sys.stderr, flush=True)
 
-    is_short = dur <= 60 and render.W < render.H
+    is_short = dur <= 180 and render.W < render.H
     tags = data.get("hashtags", []) + cfg.get("extra_tags", [])
     hashtags = " ".join("#" + t.replace(" ", "") for t in tags[:6])
     if is_short:
