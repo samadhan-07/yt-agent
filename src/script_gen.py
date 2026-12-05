@@ -1,12 +1,12 @@
 import json, os, random, sys, time, requests
 
-PROMPT = """You write 90-second scripts for a philosophical storytelling and existential psychology YouTube channel inspired by Pursuit of Wonder.
+PROMPT = """You write {secs}-second vertical YouTube Shorts scripts for a philosophical storytelling and existential psychology channel inspired by Pursuit of Wonder.
 The narrator speaks in a calm, intimate, deeply empathetic voice—never lecturing or using clickbait hype.
 Series name: {series}
 Channel niche: {niche}
 Style: {style}
 Language of ALL narration, the title, thumbnail_hook, quote text, and the description: {lang}.
-Narration length: about {words} words in total (about {secs} seconds when spoken at a natural, measured pace).
+Narration length: strictly about {words} words in total (about {secs} seconds when spoken at a natural, measured pace—MUST stay under 55 seconds).
 {topic_line}
 {format_line}
 
@@ -14,36 +14,36 @@ Earlier videos - do NOT repeat or closely resemble these:
 {past}
 {winners}
 Rules:
-- FIRST 15 SECONDS HOOK & PACING (Critical for audience retention):
-  * Scene 1 (Hook — 12 to 16 words, ~5 seconds): Drop the viewer immediately into a concrete, intriguing human situation or psychological paradox that directly matches the title and opens a curiosity gap. Zero greetings.
-  * Scenes 2 & 3 (Fast Visual Momentum — 16 to 22 words each, ~6–7 seconds each): Unfold the immediate tension of the character's dilemma across two distinct visual angles.
-  * Scenes 4 to {max_scenes} (Focused Depth — 35 to 48 words per scene, ~14–18 seconds each): Complete the character's brief story in Act 1, then gently zoom out in Act 2 to reveal the deeper psychological or philosophical insight (referencing thinkers like Albert Camus, Søren Kierkegaard, Carl Jung, Fyodor Dostoevsky, Viktor Frankl, Franz Kafka, Alan Watts, or Stoics). End with a single comforting, resonant reflection.
+- FIRST 3 SECONDS HOOK & SHORTS PACING (Critical for Shorts retention):
+  * Scene 1 (Hook — 10 to 15 words, ~4 seconds): Drop the viewer immediately into a concrete, intriguing human situation or psychological paradox that directly matches the title and opens a curiosity gap. Zero greetings.
+  * Scenes 2 & 3 (Fast Visual Momentum — 16 to 22 words each, ~6–7 seconds each): Unfold the immediate tension of the character's dilemma across two distinct vertical visual angles.
+  * Scenes 4 to {max_scenes} (Focused Depth — 20 to 28 words per scene, ~8–10 seconds each): Complete the character's micro-story, then gently reveal the deeper psychological or philosophical insight (referencing thinkers like Albert Camus, Søren Kierkegaard, Carl Jung, Fyodor Dostoevsky, Viktor Frankl, Franz Kafka, Alan Watts, or Stoics). End with a single comforting, resonant line that loops cleanly back to the opening thought.
 - Write for the EAR: use lyrical, natural prose with rhythmic variation and commas or ellipses for thoughtful breathing pauses.
-- Hit the target length of ~{words} words across 7 to 9 scenes. Do not cut the story short.
+- Hit the target length of ~{words} words across {min_scenes} to {max_scenes} scenes. Keep the total narration tight so the Short finishes in 40 to 52 seconds.
 - DYNAMIC VISUAL MIX: Vary "visual_type" naturally across the scenes:
-  * "illustration" (~60% of scenes): surrealist editorial metaphor matching the narrative moment (always use "illustration" for Scenes 1, 2, and 3).
-  * "nature" (~25% of scenes): tranquil, atmospheric nature scene during reflective transitions after Scene 4.
-  * "quote" (~15% of scenes, 1 scene max, placed after Scene 4): a typographic quote card highlighting a philosopher's aphorism or the single most resonant line from that scene.
-- image_prompt: Required in English for every scene. For "illustration", describe a concrete surrealist visual metaphor with one bold central focal object. For "nature", describe a serene landscape in English. Never include text, letters, or watermarks in image_prompt.
-- thumbnail_hook: A punchy 3 to 5 word intrigue phrase in {lang} that pairs with Scene 1's artwork on the YouTube thumbnail.
-- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 16 words, and quote_author as the thinker's name). Leave as "" for other visual types.
+  * "illustration" (~65% of scenes): surrealist editorial metaphor matching the narrative moment (always use "illustration" for Scenes 1 and 2).
+  * "nature" (~20% of scenes): tranquil, atmospheric vertical nature scene during reflective transitions after Scene 2.
+  * "quote" (~15% of scenes, 1 scene max, placed after Scene 2): a typographic quote card highlighting a philosopher's aphorism or the single most resonant line from that scene.
+- image_prompt: Required in English for every scene. For "illustration", describe a vertical portrait surrealist visual metaphor with one bold centered focal object. For "nature", describe a serene vertical landscape in English. Never include text, letters, or watermarks in image_prompt.
+- thumbnail_hook: A punchy 3 to 5 word intrigue phrase in {lang} that pairs with Scene 1's artwork.
+- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 14 words, and quote_author as the thinker's name). Leave as "" for other visual types.
 - music_mood: choose the background soundtrack vibe ("melancholic_piano", "hopeful_ambient", "cinematic_wonder", or "calm_lofi").
 - JSON ESCAPING: Never put unescaped double-quote characters (") inside string values—use single quotes (') if quoting a word inside narration.
 
 Return ONLY valid JSON with this exact shape:
 {{
-  "title": "max 60 chars, psychological curiosity title in {lang} that triggers self-reflection (never give away the moral in the title, no #Shorts)",
+  "title": "max 55 chars, psychological curiosity title in {lang} that triggers self-reflection (never give away the moral in the title, no #Shorts)",
   "thumbnail_hook": "3 to 5 word bold curiosity phrase in {lang}",
-  "description": "2 to 3 reflective sentences summarizing the video's theme with 2 or 3 searchable philosophy/psychology keywords",
+  "description": "2 to 3 reflective sentences summarizing the Short's theme with 2 or 3 searchable philosophy/psychology keywords",
   "hashtags": ["3 to 5 relevant single-word tags without #"],
   "music_mood": "one of: melancholic_piano, hopeful_ambient, cinematic_wonder, calm_lofi",
-  "visual_style": "one consistent art direction used for illustration scenes",
+  "visual_style": "one consistent vertical 9:16 art direction used for illustration scenes",
   "scenes": [
     {{
       "text": "Spoken lines matching the word count rule for this scene number",
       "visual_type": "one of: illustration, nature, quote",
       "emotion": "one of: contemplative, melancholic, curious, serene, hopeful, awe",
-      "image_prompt": "English visual description for illustration or nature",
+      "image_prompt": "English vertical 9:16 visual description for illustration or nature",
       "quote_text": "Short quote if visual_type is quote, otherwise empty string",
       "quote_author": "Author name if visual_type is quote, otherwise empty string"
     }}
@@ -78,13 +78,13 @@ def _clean_json_text(text):
     return t
 
 
-def _parse_and_validate(resp_json, max_words=None):
+def _parse_and_validate(resp_json, max_words=None, min_scenes_req=5):
     try:
         text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
     except (KeyError, IndexError, TypeError):
         raise ValueError(f"No candidate text in response: {str(resp_json)[:300]}")
     data = json.loads(_clean_json_text(text))
-    assert data.get("title") and len(data.get("scenes", [])) >= 6, "script too short/incomplete"
+    assert data.get("title") and len(data.get("scenes", [])) >= min_scenes_req, "script too short/incomplete"
 
     mood = str(data.get("music_mood", "melancholic_piano")).strip().lower()
     data["music_mood"] = mood if mood in VALID_MOODS else "melancholic_piano"
@@ -95,7 +95,7 @@ def _parse_and_validate(resp_json, max_words=None):
         vtype = str(s.get("visual_type", "illustration")).strip().lower()
         if vtype not in VALID_VISUAL_TYPES:
             vtype = "illustration"
-        if idx < 3 and vtype == "quote":
+        if idx < 2 and vtype == "quote":
             vtype = "illustration"
         s["visual_type"] = vtype
 
@@ -126,11 +126,20 @@ def _word_count(data):
 
 def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
     key = os.environ["GEMINI_API_KEY"]
-    target = int(cfg.get("target_seconds", 90))
-    # Compensate for flash-lite's concise phrasing so spoken duration lands near 85-95s
-    words = max(120, int(target * 3.15))
-    min_scenes = max(7, target // 13)
-    max_scenes = max(9, target // 10)
+    target = int(cfg.get("target_seconds", 45))
+    if target <= 60:
+        # Keep spoken duration around 40-52s so main.py always classifies it as a Short (<= 60s)
+        words = max(95, int(target * 2.65))
+        min_scenes = 5
+        max_scenes = 7
+        hard_cap = 152
+        soft_cap = 135
+    else:
+        words = max(120, int(target * 3.15))
+        min_scenes = max(7, target // 13)
+        max_scenes = max(9, target // 10)
+        hard_cap = int(words * 1.45)
+        soft_cap = int(words * 1.20)
 
     winners_block = ""
     if winners:
@@ -159,8 +168,6 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
         ),
     )
 
-    hard_cap = int(words * 1.45)
-    soft_cap = int(words * 1.20)
     feedback = ""
 
     def make_body():
@@ -209,7 +216,7 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                     raise RuntimeError(f"{model} returned HTTP {r.status_code}: {r.text[:300]}")
 
                 r.raise_for_status()
-                data = _parse_and_validate(r.json(), max_words=hard_cap)
+                data = _parse_and_validate(r.json(), max_words=hard_cap, min_scenes_req=min_scenes)
                 n = _word_count(data)
                 if n > soft_cap:
                     print(
@@ -230,8 +237,8 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
             except (requests.RequestException, ValueError, AssertionError, KeyError) as e:
                 if isinstance(e, AssertionError) and "too long" in str(e):
                     feedback = (
-                        f"\n\nYour previous draft exceeded the word budget. Keep the total narration close to "
-                        f"{words} words across {min_scenes} to {max_scenes} scenes."
+                        f"\n\nYour previous draft exceeded the word budget. Keep the total narration strictly under "
+                        f"{hard_cap} words (aim for ~{words} words) across {min_scenes} to {max_scenes} scenes."
                     )
                 errors.append(f"{tag}: {e!r}")
                 print(f"WARN {tag} -> {e!r}", flush=True)
