@@ -1,6 +1,6 @@
 import datetime, inspect, os, pathlib, random, shutil, sys, traceback, yaml
 from PIL import Image
-from . import script_gen, tts, imagegen, render, upload, state, character, cta
+from . import script_gen, tts, imagegen, videogen, render, upload, state, character, cta
 
 try:
     sys.stdout.reconfigure(line_buffering=True)
@@ -15,14 +15,14 @@ LANGS = {
 }
 
 PHILOSOPHICAL_LOOK = (
-    "flat 2D surrealist editorial vector illustration, muted slate blue and warm ochre color palette, "
-    "minimalist geometric shapes, atmospheric lighting, subtle paper grain texture, vertical 9:16, "
-    "portrait composition, centered subject, no text, no captions, no logos"
+    "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, "
+    "bold minimalist geometric focal object, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, "
+    "portrait composition, centered subject"
 )
 
 NATURE_LOOK = (
-    "cinematic minimalist nature photography, misty pine forest, still lake reflections, "
-    "moody twilight atmosphere, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
+    "cinematic minimalist nature cinematography, misty pine forest, still dark lake reflections, "
+    "gentle wind and water ripples, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition"
 )
 
 
@@ -94,9 +94,10 @@ def ist_label(iso):
 
 def _emergency_frame(dest_file: str) -> str:
     """Create a clean dark-slate fallback frame if Scene 1 visual generation fails."""
+    jpg_path = str(pathlib.Path(dest_file).with_suffix(".jpg"))
     img = Image.new("RGB", (render.W, render.H), (20, 26, 36))
-    img.save(dest_file, format="JPEG", quality=90)
-    return dest_file
+    img.save(jpg_path, format="JPEG", quality=90)
+    return jpg_path
 
 
 def make_one(cfg, st, dry_run):
@@ -112,9 +113,11 @@ def make_one(cfg, st, dry_run):
 
     char_cfg = cfg.get("character") or {}
     use_char = bool(char_cfg.get("enabled"))
+    backend = str(cfg.get("video_backend", "omni")).strip().lower()
+    aspect_ratio = "9:16" if render.H > render.W else "16:9"
 
     scenes = data["scenes"]
-    print(f"Title: {data['title']}  ({len(scenes)} scenes)")
+    print(f"Title: {data['title']}  ({len(scenes)} scenes, backend={backend})")
 
     work = pathlib.Path("work")
     shutil.rmtree(work, ignore_errors=True)
@@ -123,7 +126,7 @@ def make_one(cfg, st, dry_run):
     narration = " ".join(s["text"].strip() for s in scenes)
     audio = work / "voice.mp3"
     voice = cfg["voice"]
-    rate = cfg.get("voice_rate", "-1%")
+    rate = cfg.get("voice_rate", "+5%")
     pitch = cfg.get("voice_pitch", "+0Hz")
 
     try:
@@ -137,46 +140,67 @@ def make_one(cfg, st, dry_run):
         words, dur = tts.synthesize(narration, "en-US-BrianMultilingualNeural", str(audio), rate, pitch)
     print(f"Narration: {dur:.1f}s")
 
-    seed = int.from_bytes(os.urandom(3), "big")
-    images = []
-    for i, s in enumerate(scenes):
-        vtype = s.get("visual_type", "illustration")
-        dest_file = str(work / f"img{i}.jpg")
-        print(f"Generating visual {i + 1}/{len(scenes)} [{vtype}]")
-        try:
-            img = imagegen.generate(
-                s["image_prompt"],
-                data["visual_style"],
-                dest_file,
-                seed=seed + i,
-                model=cfg.get("image_model", "flux"),
-                delay=cfg.get("image_delay_seconds", 16),
-                width=render.W,
-                height=render.H,
-                visual_type=vtype,
-                quote_text=s.get("quote_text", ""),
-                quote_author=s.get("quote_author", ""),
-                nature_style=nature_look,
-            )
-            if not img:
-                img = dest_file if os.path.exists(dest_file) else None
-            if not img or not os.path.exists(str(img)):
-                raise RuntimeError(f"Visual {i + 1} returned invalid path: {img!r}")
-        except Exception as e:
-            print(
-                f"WARN: visual {i + 1} failed ({e!r}); using fallback visual.",
-                file=sys.stderr,
-                flush=True,
-            )
-            img = images[-1] if images else _emergency_frame(dest_file)
-        images.append(str(img))
-
     if not words:
         toks = narration.split()
         step = dur / max(len(toks), 1)
         words = [(w, i * step, (i + 1) * step) for i, w in enumerate(toks)]
 
     durs = render.scene_durations(scenes, words, dur)
+    seed = int.from_bytes(os.urandom(3), "big")
+    media_paths = []
+    for i, (s, scene_dur) in enumerate(zip(scenes, durs)):
+        vtype = s.get("visual_type", "illustration")
+        print(f"Generating visual {i + 1}/{len(scenes)} [{vtype}, {scene_dur:.1f}s]")
+        try:
+            if backend == "omni":
+                dest_file = str(work / f"clip{i}.mp4")
+                media = videogen.generate_clip(
+                    s["image_prompt"],
+                    data["visual_style"],
+                    dest_file,
+                    seed=seed + i,
+                    duration_sec=scene_dur,
+                    aspect_ratio=aspect_ratio,
+                    resolution=cfg.get("omni_resolution", "720p"),
+                    model=cfg.get("omni_model", "gemini-omni-1.2-flash"),
+                    delay=float(cfg.get("omni_delay_seconds", 2)),
+                    visual_type=vtype,
+                    quote_text=s.get("quote_text", ""),
+                    quote_author=s.get("quote_author", ""),
+                    nature_style=nature_look,
+                    fallback_to_image=bool(cfg.get("omni_fallback_images", True)),
+                    width=render.W,
+                    height=render.H,
+                    image_model=cfg.get("image_model", "flux"),
+                    image_delay=int(cfg.get("image_delay_seconds", 16)),
+                )
+            else:
+                dest_file = str(work / f"img{i}.jpg")
+                media = imagegen.generate(
+                    s["image_prompt"],
+                    data["visual_style"],
+                    dest_file,
+                    seed=seed + i,
+                    model=cfg.get("image_model", "flux"),
+                    delay=cfg.get("image_delay_seconds", 16),
+                    width=render.W,
+                    height=render.H,
+                    visual_type=vtype,
+                    quote_text=s.get("quote_text", ""),
+                    quote_author=s.get("quote_author", ""),
+                    nature_style=nature_look,
+                )
+            if not media or not os.path.exists(str(media)):
+                raise RuntimeError(f"Visual {i + 1} returned invalid path: {media!r}")
+        except Exception as e:
+            print(
+                f"WARN: visual {i + 1} failed ({e!r}); using fallback visual.",
+                file=sys.stderr,
+                flush=True,
+            )
+            media = media_paths[-1] if media_paths else _emergency_frame(str(work / f"img{i}.jpg"))
+        media_paths.append(str(media))
+
     char_pattern = None
     if use_char:
         n_frames = int(dur * render.FPS) + 2
@@ -189,7 +213,7 @@ def make_one(cfg, st, dry_run):
             size=size,
             scenes=scenes,
             scene_durs=durs,
-            image_paths=images,
+            image_paths=media_paths,
         )
         print(f"Ambient orb frames: {n_frames}", flush=True)
 
@@ -200,7 +224,7 @@ def make_one(cfg, st, dry_run):
 
     final = render.render(
         scenes,
-        images,
+        media_paths,
         audio,
         words,
         dur,
@@ -215,14 +239,15 @@ def make_one(cfg, st, dry_run):
         durs=durs,
         subtitles=bool(cfg.get("subtitles", True)),
         music_mood=data.get("music_mood"),
-        music_volume=float(cfg.get("music_volume", 0.11)),
+        music_volume=float(cfg.get("music_volume", 0.12)),
     )
 
     thumb_path = None
-    if hasattr(imagegen, "make_thumbnail"):
+    first_still = next((p for p in media_paths if p.lower().endswith(".jpg")), None)
+    if first_still and hasattr(imagegen, "make_thumbnail"):
         try:
             thumb_path = imagegen.make_thumbnail(
-                images[0],
+                first_still,
                 data.get("thumbnail_hook") or data["title"],
                 str(work / "thumb.jpg"),
             )
