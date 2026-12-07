@@ -4,6 +4,7 @@ from PIL import Image
 W, H, FPS = 1080, 1920, 30
 MUSIC_DIR = pathlib.Path("assets/music")
 MUSIC_EXT = {".mp3", ".wav", ".m4a", ".ogg"}
+VIDEO_EXT = {".mp4", ".mov", ".webm", ".mkv"}
 
 MOOD_KEYWORDS = {
     "melancholic_piano": ("piano", "melanchol", "sad", "rain", "soft", "solo"),
@@ -33,7 +34,6 @@ def _format_caption_word(token):
 def make_ass(words, path, group=3, top=False, mute_windows=None):
     is_vertical = H > W
     if is_vertical:
-        # Bold, 3-word mobile captions centered safely above Shorts bottom & right UI overlays
         align, marginv = (8, 180) if top else (2, 430)
         margin_l, margin_r, font_size = 85, 160, 56
     else:
@@ -67,7 +67,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         end = max(raw_end, start + 0.30)
         mid = 0.5 * (start + end)
 
-        # Skip bottom subtitles while a full-screen quote card is displayed
         if any(w_start <= mid <= w_end for w_start, w_end in mute_windows):
             continue
 
@@ -76,7 +75,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def _motion(i, n, visual_type="illustration"):
-    """Dynamic Ken Burns motion tuned for fast 3.5-second vertical Shorts cuts."""
+    """Gentle Ken Burns motion for still image / quote card fallback scenes."""
     if visual_type == "quote":
         return f"1.00+0.03*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
     mode = i % 4
@@ -108,7 +107,6 @@ def scene_durations(scenes, words, total_dur):
 
 
 def _synthesize_ambient_fallback(workdir: pathlib.Path, duration: float) -> pathlib.Path:
-    """Generate a warm, low-pass filtered ambient harmonic pad if assets/music/ has no tracks."""
     fallback = workdir / "ambient_pad.wav"
     expr = (
         "0.28*sin(2*PI*146.83*t)*(0.7+0.3*sin(2*PI*0.07*t))+"
@@ -189,45 +187,79 @@ def render(
     segs = []
     quote_windows = []
     cursor = 0.0
-    for i, (sc, img, d) in enumerate(zip(scenes, image_paths, durs)):
+    for i, (sc, media_path, d) in enumerate(zip(scenes, image_paths, durs)):
         vtype = sc.get("visual_type", "illustration")
         if vtype == "quote":
             quote_windows.append((cursor, cursor + d))
         cursor += d
 
         n = max(int(round(d * FPS)), 2)
-        z, x, y = _motion(i, n, visual_type=vtype)
         fade_d = 0.25 if H > W else 0.45
         fade_out_st = max(0.1, d - fade_d)
-        vf = (
-            f"scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
-            f"crop={W * 3 // 2}:{H * 3 // 2},"
-            f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={W}x{H}:fps={FPS},"
-            f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
-            f"setsar=1,format=yuv420p"
-        )
         seg = f"seg{i}.mp4"
-        _run(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                _rel_or_abs(img, workdir),
-                "-vf",
-                vf,
-                "-frames:v",
-                str(n),
-                "-an",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "21",
-                seg,
-            ],
-            cwd=workdir,
-        )
+        is_video_clip = pathlib.Path(media_path).suffix.lower() in VIDEO_EXT
+
+        if is_video_clip:
+            vf = (
+                f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+                f"crop={W}:{H},"
+                f"fps={FPS},"
+                f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
+                f"setsar=1,format=yuv420p"
+            )
+            _run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    _rel_or_abs(media_path, workdir),
+                    "-t",
+                    f"{d:.3f}",
+                    "-vf",
+                    vf,
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "21",
+                    seg,
+                ],
+                cwd=workdir,
+            )
+        else:
+            z, x, y = _motion(i, n, visual_type=vtype)
+            vf = (
+                f"scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
+                f"crop={W * 3 // 2}:{H * 3 // 2},"
+                f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={W}x{H}:fps={FPS},"
+                f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
+                f"setsar=1,format=yuv420p"
+            )
+            _run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    _rel_or_abs(media_path, workdir),
+                    "-vf",
+                    vf,
+                    "-frames:v",
+                    str(n),
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "21",
+                    seg,
+                ],
+                cwd=workdir,
+            )
         segs.append(seg)
 
     (workdir / "list.txt").write_text("".join(f"file '{s}'\n" for s in segs), encoding="utf-8")
