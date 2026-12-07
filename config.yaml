@@ -7,9 +7,16 @@ voice: en-US-BrianMultilingualNeural
 target_seconds: 35                # 35-second high-retention Short (~95 words, 9-11 fast scenes)
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
 
+# ---- Video Generation Backend ("omni" or "images") ----
+video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = FLUX stills
+omni_model: gemini-omni-1.2-flash
+omni_resolution: 720p             # "720p" (720x1280) or "1080p" (1080x1920)
+omni_delay_seconds: 2
+omni_fallback_images: true        # fall back to FLUX still image if Omni hits quota/rate limit
+
 # ---- Dynamic Visual Styles (used per scene type) ----
-visual_style: "flat 2D surrealist editorial vector illustration, deep midnight slate and glowing warm amber contrast, bold minimalist geometric focal object, dramatic rim lighting, subtle paper grain texture, vertical 9:16, portrait composition, centered subject, no text, no captions, no logos"
-nature_style: "cinematic minimalist nature photography, misty pine forest, still dark lake reflections, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition, no text, no people, no logos"
+visual_style: "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, slow cinematic camera push-in, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, portrait composition, centered subject"
+nature_style: "cinematic minimalist nature cinematography, misty pine forest, still dark lake reflections, gentle wind and water ripples, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition"
 
 # ---- Background Audio ----
 music_volume: 0.12                # subtle background bed (12%) beneath narration
@@ -17,9 +24,9 @@ music_volume: 0.12                # subtle background bed (12%) beneath narratio
 # ---- LLM (Google AI Studio) ----
 gemini_models: ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
 
-# ---- AI images (Pollinations / FLUX) ----
+# ---- Fallback AI images (Pollinations / FLUX) ----
 image_model: flux
-image_delay_seconds: 16           # anonymous tier ~1 req / 15 s; lower if POLLINATIONS_API_KEY is set
+image_delay_seconds: 16
 
 # ---- YouTube ----
 privacy: public
