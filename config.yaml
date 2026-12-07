@@ -1,21 +1,21 @@
 # ---- Channel / content ----
 series: "Quiet Thresholds"
 niche: "philosophical short stories, existential psychology, and literature-inspired thought experiments exploring overthinking, meaning, time, loneliness, and the human condition"
-style_notes: "Calm, hypnotic, and deeply empathetic. Open mid-thought in the first 2 seconds with an irresistible psychological paradox or relatable inner struggle, maintain brisk poetic momentum, and end on a resonant line that loops seamlessly back into the opening sentence. Avoid greetings, hype, or preachy clichés."
+style_notes: "Calm, hypnotic, and deeply empathetic. Open mid-thought in the first 2 seconds with an irresistible psychological paradox or relatable inner struggle, deliver one sharp philosophical insight, and end on a resonant line that loops seamlessly back into the opening sentence. Avoid greetings, hype, or preachy clichés."
 language: en                      # en / hi / es (workflow input can override this)
 voice: en-US-BrianMultilingualNeural
-target_seconds: 35                # 35-second high-retention Short (~95 words, 9-11 fast scenes)
+target_seconds: 20                # 20-second ultra-tight Short (~53 words, 5-6 scenes)
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
 
 # ---- Video Generation Backend ("omni" or "images") ----
-video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = FLUX stills
+video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = still images
 omni_model: gemini-omni-1.2-flash
 omni_resolution: 720p             # "720p" (720x1280) or "1080p" (1080x1920)
 omni_delay_seconds: 2
-omni_fallback_images: true        # fall back to FLUX still image if Omni hits quota/rate limit
+omni_fallback_images: true        # fall back to image mode if Omni hits quota/rate limit
 
 # ---- Dynamic Visual Styles (used per scene type) ----
-visual_style: "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, slow cinematic camera push-in, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, portrait composition, centered subject"
+visual_style: "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, bold minimalist geometric focal object, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, portrait composition, centered subject"
 nature_style: "cinematic minimalist nature cinematography, misty pine forest, still dark lake reflections, gentle wind and water ripples, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition"
 
 # ---- Background Audio ----
@@ -24,7 +24,7 @@ music_volume: 0.12                # subtle background bed (12%) beneath narratio
 # ---- LLM (Google AI Studio) ----
 gemini_models: ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
 
-# ---- Fallback AI images (Pollinations / FLUX) ----
+# ---- Fallback AI images ----
 image_model: flux
 image_delay_seconds: 16
 
@@ -48,8 +48,8 @@ voice_rate: "+5%"
 
 # ---- Narrative formats (rotates automatically every run) ----
 formats:
-  - "Psychological Paradox: expose a hidden trap of overthinking, people-pleasing, or nostalgia in 35 seconds through Carl Jung or Viktor Frankl"
-  - "Micro-Parable: tell a 3-sentence story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
+  - "Psychological Paradox: expose a hidden trap of overthinking, people-pleasing, or nostalgia in 20 seconds through Carl Jung or Viktor Frankl"
+  - "Micro-Parable: tell a 2-sentence story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
   - "Surreal Thought Experiment: drop the viewer inside a vivid metaphor about time, memory, or choice and unpack its meaning"
   - "Literary Mirror: distill a piercing insight from Dostoevsky, Kafka, or Tolstoy into a calming modern realization"
   - "Stoic & Taoist Shift: contrast the modern urge to control everything with effortless Taoist, Zen, or Stoic acceptance"
