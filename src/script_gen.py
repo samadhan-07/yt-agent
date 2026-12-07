@@ -6,7 +6,7 @@ Series name: {series}
 Channel niche: {niche}
 Style: {style}
 Language of ALL narration, the title, thumbnail_hook, quote text, and the description: {lang}.
-Narration length: strictly about {words} words in total (about {secs} seconds when spoken at a crisp, natural pace—MUST stay under 42 seconds).
+Narration length: strictly about {words} words in total (about {secs} seconds when spoken at a crisp, natural pace—MUST stay under {max_secs} seconds).
 {topic_line}
 {format_line}
 
@@ -15,19 +15,19 @@ Earlier videos - do NOT repeat or closely resemble these:
 {winners}
 Rules:
 - FIRST 2 SECONDS HOOK & FAST SHORTS PACING (Critical for retention):
-  * Scene 1 (2-Second Curiosity Hook — 8 to 12 words): Start mid-thought with a striking psychological paradox, quiet question, or relatable inner conflict that directly matches the title. Zero greetings, zero slow setup.
-  * Scenes 2 to {max_scenes} (Rapid Visual Cuts — 8 to 12 words per scene, ~3.5 seconds each): Keep every scene tight and visual so the image changes every 3 to 4 seconds. Unfold a brief human dilemma, then deliver one piercing insight from thinkers like Albert Camus, Søren Kierkegaard, Carl Jung, Fyodor Dostoevsky, Viktor Frankl, Franz Kafka, Alan Watts, or Stoics.
+  * Scene 1 (2-Second Curiosity Hook — 8 to 10 words): Start mid-thought with a striking psychological paradox, quiet question, or relatable inner conflict that directly matches the title. Zero greetings, zero slow setup.
+  * Scenes 2 to {max_scenes} (Rapid Visual Cuts — 8 to 11 words per scene, ~3.5 seconds each): Keep every scene tight and visual so the image changes every 3 to 4 seconds. Deliver one piercing insight from thinkers like Albert Camus, Søren Kierkegaard, Carl Jung, Fyodor Dostoevsky, Viktor Frankl, Franz Kafka, Alan Watts, or Stoics.
 - SEAMLESS LOOP ENDING (Critical for replay watch time):
-  * Design the final scene's last 4 to 7 words so they flow grammatically straight back into Scene 1's opening words when the Short auto-replays (for example, ending with "...and that is the exact reason why" leading seamlessly into Scene 1's "you keep overthinking things you cannot control.").
+  * Design the final scene's last 4 to 6 words so they flow grammatically straight back into Scene 1's opening words when the Short auto-replays (for example, ending with "...and that is the exact reason why" leading seamlessly into Scene 1's "you keep overthinking things you cannot control.").
 - Write for the EAR: use rhythmic, vivid sentences with natural pauses.
-- Hit the target length of ~{words} words across {min_scenes} to {max_scenes} scenes.
+- Hit the target length of ~{words} words across {min_scenes} to {max_scenes} scenes. Never exceed {hard_cap} words.
 - DYNAMIC VISUAL MIX: Vary "visual_type" naturally across the scenes:
-  * "illustration" (~70% of scenes): surrealist editorial metaphor matching the exact line (always use "illustration" for Scenes 1, 2, and 3).
-  * "nature" (~20% of scenes): moody, atmospheric vertical nature scene during reflective shifts after Scene 3.
-  * "quote" (~10% of scenes, 1 scene max, placed after Scene 3): a typographic quote card highlighting a philosopher's aphorism or the single sharpest realization.
+  * "illustration" (~70% of scenes): surrealist editorial metaphor matching the exact line (always use "illustration" for Scenes 1 and 2).
+  * "nature" (~20% of scenes): moody, atmospheric vertical nature scene during reflective shifts after Scene 2.
+  * "quote" (~10% of scenes, 1 scene max, placed after Scene 2): a typographic quote card highlighting a philosopher's aphorism or the single sharpest realization.
 - image_prompt: Required in English for every scene. For "illustration", describe a high-contrast vertical portrait surrealist metaphor with one bold centered focal object. For "nature", describe a moody vertical landscape in English. Never include text, letters, or watermarks in image_prompt.
 - thumbnail_hook: A punchy 3 to 5 word intrigue phrase in {lang} that pairs with Scene 1's artwork.
-- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 12 words, and quote_author as the thinker's name). Leave as "" for other visual types.
+- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 10 words, and quote_author as the thinker's name). Leave as "" for other visual types.
 - music_mood: choose the background soundtrack vibe ("melancholic_piano", "hopeful_ambient", "cinematic_wonder", or "calm_lofi").
 - JSON ESCAPING: Never put unescaped double-quote characters (") inside string values—use single quotes (') if quoting a word inside narration.
 
@@ -41,7 +41,7 @@ Return ONLY valid JSON with this exact shape:
   "visual_style": "one consistent vertical 9:16 art direction used for illustration scenes",
   "scenes": [
     {{
-      "text": "Spoken lines (8 to 12 words for fast ~3.5s pacing)",
+      "text": "Spoken lines (8 to 11 words for fast ~3.5s pacing)",
       "visual_type": "one of: illustration, nature, quote",
       "emotion": "one of: contemplative, melancholic, curious, serene, hopeful, awe",
       "image_prompt": "English vertical 9:16 visual description for illustration or nature",
@@ -79,7 +79,7 @@ def _clean_json_text(text):
     return t
 
 
-def _parse_and_validate(resp_json, max_words=None, min_scenes_req=9):
+def _parse_and_validate(resp_json, max_words=None, min_scenes_req=5):
     try:
         text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
     except (KeyError, IndexError, TypeError):
@@ -96,7 +96,7 @@ def _parse_and_validate(resp_json, max_words=None, min_scenes_req=9):
         vtype = str(s.get("visual_type", "illustration")).strip().lower()
         if vtype not in VALID_VISUAL_TYPES:
             vtype = "illustration"
-        if idx < 3 and vtype == "quote":
+        if idx < 2 and vtype == "quote":
             vtype = "illustration"
         s["visual_type"] = vtype
 
@@ -127,20 +127,29 @@ def _word_count(data):
 
 def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
     key = os.environ["GEMINI_API_KEY"]
-    target = int(cfg.get("target_seconds", 35))
-    if target <= 60:
-        # ~95-105 words across 9-11 scenes = ~3.5s per visual cut and ~35-40s total duration
+    target = int(cfg.get("target_seconds", 20))
+    if target <= 25:
+        # ~50-55 words across 5-6 scenes = ~3.5s per visual cut and ~19-21s total duration
+        words = max(42, int(target * 2.65))
+        min_scenes = 5
+        max_scenes = 6
+        hard_cap = 68
+        soft_cap = 60
+        max_secs = target + 4
+    elif target <= 60:
         words = max(80, int(target * 2.75))
         min_scenes = 9
         max_scenes = 11
         hard_cap = 135
         soft_cap = 115
+        max_secs = target + 7
     else:
         words = max(120, int(target * 3.15))
         min_scenes = max(7, target // 13)
         max_scenes = max(9, target // 10)
         hard_cap = int(words * 1.45)
         soft_cap = int(words * 1.20)
+        max_secs = target + 12
 
     winners_block = ""
     if winners:
@@ -157,6 +166,8 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
         lang=cfg.get("language", "English"),
         words=words,
         secs=target,
+        max_secs=max_secs,
+        hard_cap=hard_cap,
         min_scenes=min_scenes,
         max_scenes=max_scenes,
         past="\n".join(f"- {t}" for t in past_titles) or "(none yet)",
@@ -245,7 +256,7 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                     elif "short/incomplete" in str(e):
                         feedback = (
                             f"\n\nYour previous draft had too few scenes. Split the narration into {min_scenes} to {max_scenes} "
-                            f"short, fast-paced scenes (8 to 12 words each) totaling ~{words} words."
+                            f"short, fast-paced scenes (8 to 11 words each) totaling ~{words} words."
                         )
                 errors.append(f"{tag}: {e!r}")
                 print(f"WARN {tag} -> {e!r}", flush=True)
