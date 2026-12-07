@@ -1,51 +1,105 @@
-"""Video clip generator powered by Gemini Omni 1.2 Flash (gemini-omni-1.2-flash)."""
+"""Video clip generator powered by Gemini Omni 1.2 Flash with hard wall-clock timeouts."""
 import base64
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import os
 import pathlib
 import time
 import requests
 from google import genai
+from google.genai import types
 from . import imagegen
 
 _last_call = 0.0
+_omni_unavailable = False
 
 
 def _client():
     api_key = os.environ["GEMINI_API_KEY"]
-    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    try:
+        opts = types.HttpOptions(
+            api_version="v1beta",
+            timeout=45_000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        )
+    except Exception:
+        opts = {"api_version": "v1beta", "timeout": 45_000}
+    return genai.Client(api_key=api_key, http_options=opts)
 
 
 def _download_uri(uri: str, dest: str):
     api_key = os.environ["GEMINI_API_KEY"]
-    r = requests.get(uri, headers={"x-goog-api-key": api_key}, timeout=180)
+    r = requests.get(uri, headers={"x-goog-api-key": api_key}, timeout=45)
     r.raise_for_status()
     pathlib.Path(dest).write_bytes(r.content)
 
 
-def _extract_video(client, interaction, dest: str, timeout_sec: int = 240) -> str:
-    deadline = time.time() + timeout_sec
+def _save_video_obj(vid_obj, dest: str) -> str | None:
+    if vid_obj is None:
+        return None
+    data = vid_obj.get("data") if isinstance(vid_obj, dict) else getattr(vid_obj, "data", None)
+    if data:
+        raw = base64.b64decode(data) if isinstance(data, str) else data
+        pathlib.Path(dest).write_bytes(raw)
+        return str(dest)
+    uri = vid_obj.get("uri") if isinstance(vid_obj, dict) else getattr(vid_obj, "uri", None)
+    if uri:
+        _download_uri(uri, dest)
+        return str(dest)
+    return None
+
+
+def _find_video_in_interaction(cur, dest: str) -> str | None:
+    outputs = cur.get("outputs") if isinstance(cur, dict) else getattr(cur, "outputs", None)
+    for out in outputs or []:
+        otype = (out.get("type") if isinstance(out, dict) else getattr(out, "type", "")) or ""
+        if str(otype).lower() == "video":
+            saved = _save_video_obj(out, dest)
+            if saved:
+                return saved
+        nested_vid = out.get("video") if isinstance(out, dict) else getattr(out, "video", None)
+        saved = _save_video_obj(nested_vid, dest)
+        if saved:
+            return saved
+
+    out_vid = cur.get("output_video") if isinstance(cur, dict) else getattr(cur, "output_video", None)
+    return _save_video_obj(out_vid, dest)
+
+
+def _call_omni_once(model: str, full_prompt: str, aspect_ratio: str, resolution: str, clip_sec: int, dest_mp4: str) -> str:
+    client = _client()
+    interaction = client.interactions.create(
+        model=model,
+        input=full_prompt,
+        response_format={
+            "type": "video",
+            "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
+            "duration": f"{clip_sec}s",
+        },
+    )
+
+    deadline = time.time() + 45
     cur = interaction
     while time.time() < deadline:
-        out_vid = getattr(cur, "output_video", None)
-        if out_vid:
-            data = getattr(out_vid, "data", None)
-            if data:
-                raw = base64.b64decode(data) if isinstance(data, str) else data
-                pathlib.Path(dest).write_bytes(raw)
-                return str(dest)
-            uri = getattr(out_vid, "uri", None)
-            if uri:
-                _download_uri(uri, dest)
-                return str(dest)
+        saved = _find_video_in_interaction(cur, dest_mp4)
+        if saved:
+            return saved
 
-        status = str(getattr(cur, "status", "")).lower()
+        status = str(
+            (cur.get("status") if isinstance(cur, dict) else getattr(cur, "status", "")) or ""
+        ).lower()
+        if status in ("completed", "succeeded", "done"):
+            raise RuntimeError("Omni completed without video bytes")
         if status in ("failed", "cancelled", "error"):
-            raise RuntimeError(f"Omni interaction failed with status={status}: {cur}")
+            raise RuntimeError(f"Omni failed with status={status}")
 
-        time.sleep(4)
-        cur = client.interactions.get(id=cur.id)
+        inter_id = cur.get("id") if isinstance(cur, dict) else getattr(cur, "id", None)
+        if not inter_id:
+            raise RuntimeError("Omni response missing interaction id")
+        time.sleep(3)
+        cur = client.interactions.get(id=inter_id)
 
-    raise TimeoutError(f"Timed out waiting for Gemini Omni video after {timeout_sec}s")
+    raise TimeoutError("Timed out polling Gemini Omni interaction")
 
 
 def generate_clip(
@@ -68,59 +122,55 @@ def generate_clip(
     image_model: str = "flux",
     image_delay: int = 16,
 ) -> str:
-    """Generate a 9:16 MP4 scene clip with Gemini Omni, or a JPG quote/fallback frame."""
-    global _last_call
+    """Generate a 9:16 MP4 clip via Gemini Omni, or fall back immediately to Gemini/Pillow images."""
+    global _last_call, _omni_unavailable
     vtype = (visual_type or "illustration").strip().lower()
 
-    # Typographic quote cards render faster and sharper via Pillow
     if vtype == "quote" and quote_text:
         jpg_dest = str(pathlib.Path(dest_mp4).with_suffix(".jpg"))
         return imagegen.render_quote_card(
             quote_text, quote_author, jpg_dest, seed, width=width, height=height
         )
 
-    active_style = (nature_style or style) if vtype == "nature" else style
-    # Gemini Omni 1.2 Flash accepts whole-second durations from "3s" to "15s"
-    clip_sec = max(3, min(15, int(round(duration_sec))))
+    if not _omni_unavailable:
+        active_style = (nature_style or style) if vtype == "nature" else style
+        clip_sec = max(3, min(15, int(round(duration_sec))))
+        full_prompt = (
+            f"{prompt}. {active_style}. "
+            "Single continuous smooth shot, no scene cuts, no dialogue, no narration, "
+            "no speech, no text overlays, no captions, no watermarks."
+        )
 
-    full_prompt = (
-        f"{prompt}. {active_style}. "
-        "Single continuous smooth shot, no scene cuts, no dialogue, no narration, "
-        "no speech, no text overlays, no captions, no watermarks."
-    )
-
-    client = _client()
-    last_err = None
-    for attempt in range(3):
         wait = delay - (time.time() - _last_call)
         if wait > 0:
             time.sleep(wait)
         _last_call = time.time()
+
+        # Hard 50s wall-clock guard prevents google-genai Retry-After sleeps from hanging CI
+        pool = ThreadPoolExecutor(max_workers=1)
+        fut = pool.submit(
+            _call_omni_once, model, full_prompt, aspect_ratio, resolution, clip_sec, dest_mp4
+        )
         try:
-            interaction = client.interactions.create(
-                model=model,
-                input=full_prompt,
-                response_format={
-                    "type": "video",
-                    "aspect_ratio": aspect_ratio,
-                    "resolution": resolution,
-                    "duration": f"{clip_sec}s",
-                },
+            res = fut.result(timeout=50)
+            pool.shutdown(wait=False)
+            return res
+        except FutureTimeout:
+            pool.shutdown(wait=False)
+            _omni_unavailable = True
+            print(
+                "WARN: Gemini Omni timed out or hit Retry-After sleep (>50s); switching run to image mode.",
+                flush=True,
             )
-            return _extract_video(client, interaction, dest_mp4)
         except Exception as e:
-            last_err = e
-            err_str = str(e)
-            # Fail fast on non-retryable quota/auth errors so fallback triggers immediately
-            if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "403" in err_str:
-                break
-            time.sleep(3 * (attempt + 1))
+            pool.shutdown(wait=False)
+            _omni_unavailable = True
+            print(
+                f"WARN: Gemini Omni unavailable ({str(e)[:180]}); switching run to image mode.",
+                flush=True,
+            )
 
     if fallback_to_image:
-        print(
-            f"WARN: Gemini Omni unavailable ({last_err!r}); falling back to still image.",
-            flush=True,
-        )
         jpg_dest = str(pathlib.Path(dest_mp4).with_suffix(".jpg"))
         return imagegen.generate(
             prompt,
@@ -137,4 +187,4 @@ def generate_clip(
             nature_style=nature_style,
         )
 
-    raise RuntimeError(f"Gemini Omni clip generation failed: {last_err}")
+    raise RuntimeError("Gemini Omni clip generation failed and fallback_to_image is disabled.")
