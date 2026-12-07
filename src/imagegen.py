@@ -1,15 +1,26 @@
 """Dynamic visual generator supporting:
-1. 'illustration': Surrealist 2D vector artwork via Pollinations (FLUX)
-2. 'nature': Atmospheric nature photography (Pexels API if PEXELS_API_KEY is set, else FLUX)
-3. 'quote': Local editorial typographic quote card rendered with Pillow
+1. 'illustration' / 'nature': Native Gemini Image generation (GEMINI_API_KEY) + Pexels + local fallback
+2. 'quote': Local editorial typographic quote card rendered with Pillow
 """
-import io, os, textwrap, time, requests
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+import io
+import os
+import textwrap
+import time
+import requests
 import numpy as np
-from urllib.parse import quote
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from google import genai
+from google.genai import types
 
-BASE = "https://image.pollinations.ai/prompt/"
 _last_call = 0.0
+_gemini_image_unavailable = False
+
+GEMINI_IMAGE_MODELS = [
+    "gemini-2.5-flash-image",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-lite-image",
+]
 
 QUOTE_PALETTES = [
     ((18, 24, 34), (34, 46, 62), (222, 174, 104)),    # Deep Slate & Warm Ochre
@@ -120,6 +131,39 @@ def render_quote_card(
     return str(dest)
 
 
+def _render_procedural_art(dest: str, seed: int, width: int, height: int) -> str:
+    """Instant minimalist surrealist landscape fallback so a scene never fails."""
+    c_outer, c_inner, accent = QUOTE_PALETTES[seed % len(QUOTE_PALETTES)]
+    rng = np.random.default_rng(seed)
+
+    y = np.linspace(0.0, 1.0, height)[:, None]
+    x = np.linspace(-1.0, 1.0, width)[None, :]
+    glow = np.exp(-((x * 1.4) ** 2 + ((y - 0.38) * 2.6) ** 2))
+
+    bg = np.zeros((height, width, 3), dtype=np.float32)
+    for ch in range(3):
+        base_grad = c_outer[ch] * (1.0 - y * 0.55) + c_inner[ch] * (y * 0.55)
+        bg[:, :, ch] = base_grad + (accent[ch] - base_grad) * (0.42 * glow)
+
+    grain = rng.normal(0.0, 4.5, size=(height, width, 1))
+    bg = np.clip(bg + grain, 0, 255).astype(np.uint8)
+    img = Image.fromarray(bg, mode="RGB")
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Minimalist geometric celestial orb & horizon silhouette
+    cx = int(width * (0.38 + 0.24 * ((seed % 5) / 4.0)))
+    cy = int(height * 0.36)
+    r = int(min(width, height) * 0.13)
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(*accent, 195))
+
+    horizon_y = int(height * 0.64)
+    draw.rectangle([0, horizon_y, width, height], fill=(*c_outer, 240))
+    draw.line([(0, horizon_y), (width, horizon_y)], fill=(*accent, 110), width=2)
+
+    img.convert("RGB").save(dest, format="JPEG", quality=92)
+    return str(dest)
+
+
 def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int) -> str | None:
     """Optional real nature photo via Pexels if PEXELS_API_KEY is configured."""
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
@@ -131,7 +175,7 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
             "https://api.pexels.com/v1/search",
             headers={"Authorization": pexels_key},
             params={"query": query, "orientation": orientation, "per_page": 10},
-            timeout=30,
+            timeout=25,
         )
         r.raise_for_status()
         photos = r.json().get("photos") or []
@@ -139,7 +183,7 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
             return None
         chosen = photos[seed % len(photos)]
         src_url = chosen["src"].get("large2x") or chosen["src"].get("original")
-        img_resp = requests.get(src_url, timeout=60)
+        img_resp = requests.get(src_url, timeout=40)
         img_resp.raise_for_status()
         img = Image.open(io.BytesIO(img_resp.content)).convert("RGB")
 
@@ -161,6 +205,43 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
         return None
 
 
+def _call_gemini_image(model_name: str, full_prompt: str, aspect_ratio: str, dest: str, width: int, height: int) -> str:
+    api_key = os.environ["GEMINI_API_KEY"]
+    try:
+        opts = types.HttpOptions(
+            timeout=40_000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        )
+    except Exception:
+        opts = {"timeout": 40_000}
+    client = genai.Client(api_key=api_key, http_options=opts)
+
+    resp = client.models.generate_content(
+        model=model_name,
+        contents=[full_prompt],
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(aspect_ratio=aspect_ratio),
+        ),
+    )
+
+    parts = list(getattr(resp, "parts", None) or [])
+    if not parts and getattr(resp, "candidates", None):
+        parts = list(resp.candidates[0].content.parts or [])
+
+    for part in parts:
+        inline = getattr(part, "inline_data", None)
+        raw = getattr(inline, "data", None) if inline else None
+        if raw:
+            img = Image.open(io.BytesIO(raw)).convert("RGB")
+            if img.size != (width, height):
+                img = img.resize((width, height), Image.Resampling.LANCZOS)
+            img.save(dest, format="JPEG", quality=92)
+            return str(dest)
+
+    raise RuntimeError(f"{model_name} returned no image bytes")
+
+
 def generate(
     prompt,
     style,
@@ -175,7 +256,7 @@ def generate(
     quote_author="",
     nature_style="",
 ):
-    global _last_call
+    global _last_call, _gemini_image_unavailable
     vtype = (visual_type or "illustration").strip().lower()
 
     if vtype == "quote" and quote_text:
@@ -189,41 +270,35 @@ def generate(
     else:
         active_style = style
 
-    full = f"{prompt}. {active_style}"
-    params = {
-        "width": width,
-        "height": height,
-        "model": model,
-        "seed": seed,
-        "nologo": "true",
-        "enhance": "false",
-    }
-    headers = {}
-    key = os.environ.get("POLLINATIONS_API_KEY")
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-        delay = min(delay, 2)
+    aspect_ratio = "9:16" if height > width else "16:9"
+    full = f"{prompt}. {active_style}. No text, no letters, no watermarks."
 
-    last = None
-    for attempt in range(5):
-        wait = delay - (time.time() - _last_call)
+    if not _gemini_image_unavailable and os.environ.get("GEMINI_API_KEY"):
+        wait = 2.0 - (time.time() - _last_call)
         if wait > 0:
             time.sleep(wait)
         _last_call = time.time()
-        try:
-            r = requests.get(BASE + quote(full), params=params, headers=headers, timeout=180)
-            ok = r.status_code == 200 and r.headers.get("content-type", "").startswith("image")
-            if ok and len(r.content) > 10_000:
-                img = Image.open(io.BytesIO(r.content)).convert("RGB")
-                if img.size != (width, height):
-                    img = img.resize((width, height), Image.Resampling.LANCZOS)
-                img.save(dest, format="JPEG", quality=92)
-                return str(dest)
-            last = f"HTTP {r.status_code} {r.headers.get('content-type')} ({len(r.content)} bytes)"
-        except Exception as e:
-            last = str(e)
-        time.sleep(5 * (attempt + 1))
-    raise RuntimeError(f"Image generation failed for '{prompt[:50]}...': {last}")
+
+        for g_model in GEMINI_IMAGE_MODELS:
+            pool = ThreadPoolExecutor(max_workers=1)
+            fut = pool.submit(_call_gemini_image, g_model, full, aspect_ratio, dest, width, height)
+            try:
+                res = fut.result(timeout=45)
+                pool.shutdown(wait=False)
+                return res
+            except FutureTimeout:
+                pool.shutdown(wait=False)
+                print(f"WARN: {g_model} timed out (>45s)", flush=True)
+            except Exception as e:
+                pool.shutdown(wait=False)
+                err_str = str(e)
+                print(f"WARN: {g_model} failed ({err_str[:160]})", flush=True)
+                if any(code in err_str for code in ("403", "PERMISSION_DENIED")):
+                    _gemini_image_unavailable = True
+                    break
+
+    print("Using procedural atmospheric visual fallback for this scene.", flush=True)
+    return _render_procedural_art(dest, seed, width, height)
 
 
 def make_thumbnail(bg_image_path: str, hook_text: str, dest: str) -> str:
