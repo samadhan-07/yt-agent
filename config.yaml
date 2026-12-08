@@ -1,11 +1,14 @@
 # ---- Channel / content ----
-series: "Quiet Thresholds"
-niche: "philosophical short stories, existential psychology, and literature-inspired thought experiments exploring overthinking, meaning, time, loneliness, and the human condition"
-style_notes: "Calm, hypnotic, and deeply empathetic. Open mid-thought in the first 2 seconds with an irresistible psychological paradox or relatable inner struggle, deliver one sharp philosophical insight, and end on a resonant line that loops seamlessly back into the opening sentence. Avoid greetings, hype, or preachy clichés."
+series: "World Pulse"
+niche: "live world intelligence, breaking global science and tech breakthroughs, real-time economic and geopolitical shifts, space discoveries, and mind-blowing current world facts"
+style_notes: "Crisp, authoritative, and gripping—like a high-retention mini-documentary. Open in the first 2 seconds with a surprising live fact, number, or 'Right now...' pattern-interrupt that directly affects the viewer. Deliver verified, up-to-date world knowledge with zero filler, and end on a sharp line that loops seamlessly back into the opening sentence."
 language: en                      # en / hi / es (workflow input can override this)
 voice: en-US-BrianMultilingualNeural
-target_seconds: 20                # 20-second ultra-tight Short (~53 words, 5-6 scenes)
+target_seconds: 20                # 20-second high-retention Short (~52 words, 5-6 scenes)
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
+
+# ---- Live Web Grounding ----
+enable_google_search: true        # ground scripts in real-time Google Search results
 
 # ---- Video Generation Backend ("omni" or "images") ----
 video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = still images
@@ -14,12 +17,12 @@ omni_resolution: 720p             # "720p" (720x1280) or "1080p" (1080x1920)
 omni_delay_seconds: 2
 omni_fallback_images: true        # fall back to image mode if Omni hits quota/rate limit
 
-# ---- Dynamic Visual Styles (used per scene type) ----
-visual_style: "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, bold minimalist geometric focal object, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, portrait composition, centered subject"
-nature_style: "cinematic minimalist nature cinematography, misty pine forest, still dark lake reflections, gentle wind and water ripples, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition"
+# ---- High-Contrast Cinematic Visual Styles (stops mobile swipes) ----
+visual_style: "cinematic hyper-realistic editorial photography, dramatic chiaroscuro lighting, rich deep shadows and vibrant golden-cyan highlights, sharp central focal subject, 35mm lens depth of field, vertical 9:16, portrait composition, no text, no captions, no logos"
+nature_style: "dramatic National Geographic style nature cinematography, aerial perspective, storm light over ocean or mountains, ultra-crisp 8k detail, moody atmospheric contrast, vertical 9:16, portrait composition, no text, no people, no logos"
 
 # ---- Background Audio ----
-music_volume: 0.12                # subtle background bed (12%) beneath narration
+music_volume: 0.13                # subtle cinematic tension bed (13%) beneath narration
 
 # ---- LLM (Google AI Studio) ----
 gemini_models: ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
@@ -31,10 +34,10 @@ image_delay_seconds: 16
 # ---- YouTube ----
 privacy: public
 category_id: "27"                 # 27 = Education
-extra_tags: [shorts, philosophy, psychology, overthinking, existentialism, mindset]
+extra_tags: [shorts, worldnews, facts, science, technology, didyouknow, currentaffairs]
 disclosure_line: "AI-assisted visuals and narration."
 
-# ---- Mascot disabled + crisp meditative narrator voice ----
+# ---- Mascot disabled + crisp documentary narrator voice ----
 character:
   enabled: false
   size: 180
@@ -44,15 +47,15 @@ cartoon_voices:
   en: en-US-BrianMultilingualNeural
   es: es-ES-AlvaroNeural
 voice_pitch: "+0Hz"
-voice_rate: "+5%"
+voice_rate: "+6%"
 
-# ---- Narrative formats (rotates automatically every run) ----
+# ---- Live World Info Formats (rotates automatically every run) ----
 formats:
-  - "Psychological Paradox: expose a hidden trap of overthinking, people-pleasing, or nostalgia in 20 seconds through Carl Jung or Viktor Frankl"
-  - "Micro-Parable: tell a 2-sentence story about an ordinary person, then reveal how Albert Camus or Søren Kierkegaard explains their struggle"
-  - "Surreal Thought Experiment: drop the viewer inside a vivid metaphor about time, memory, or choice and unpack its meaning"
-  - "Literary Mirror: distill a piercing insight from Dostoevsky, Kafka, or Tolstoy into a calming modern realization"
-  - "Stoic & Taoist Shift: contrast the modern urge to control everything with effortless Taoist, Zen, or Stoic acceptance"
+  - "Breaking World Shift: reveal a major real-time global, economic, or technological shift happening right now and how it impacts everyday people"
+  - "Live Space & Science Breakthrough: share a newly confirmed astronomical, physics, AI, or medical discovery from recent research in 20 seconds"
+  - "Hidden Global Infrastructure: expose a verifiable, surprising fact about how global trade, undersea cables, energy grids, or satellites actually run the world today"
+  - "Geopolitical & Tech Signal: explain why a major country or tech leader just made a bold move and what happens next"
+  - "Planet Earth Live: highlight an extraordinary real-world phenomenon, record-breaking climate event, or extreme engineering feat happening on Earth"
 
 # ---- YouTube audience ----
 made_for_kids: false
