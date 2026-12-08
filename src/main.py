@@ -1,4 +1,4 @@
-import datetime, inspect, os, pathlib, random, shutil, sys, traceback, yaml
+import datetime, inspect, os, pathlib, random, shutil, subprocess, sys, traceback, yaml
 from PIL import Image
 from . import script_gen, tts, imagegen, videogen, render, upload, state, character, cta
 
@@ -15,14 +15,16 @@ LANGS = {
 }
 
 PHILOSOPHICAL_LOOK = (
-    "surrealist 2D editorial animation in motion, deep midnight slate and glowing warm amber contrast, "
-    "bold minimalist geometric focal object, dramatic rim lighting, subtle 35mm film grain, vertical 9:16, "
-    "portrait composition, centered subject"
+    "cinematic hyper-realistic editorial photography, dramatic chiaroscuro lighting, "
+    "rich deep shadows and vibrant golden-cyan highlights, sharp central focal subject, "
+    "85mm prime lens, crystal clear 4K HD detail, razor-sharp focus, crisp textures, "
+    "vertical 9:16, portrait composition, no text, no captions, no logos"
 )
 
 NATURE_LOOK = (
-    "cinematic minimalist nature cinematography, misty pine forest, still dark lake reflections, "
-    "gentle wind and water ripples, moody twilight contrast, 35mm film grain, vertical 9:16, portrait composition"
+    "dramatic National Geographic style nature photography, aerial perspective, "
+    "storm light over ocean or mountains, crystal clear 4K HD detail, razor-sharp focus, "
+    "vivid natural colors, vertical 9:16, portrait composition, no text, no people, no logos"
 )
 
 
@@ -96,8 +98,30 @@ def _emergency_frame(dest_file: str) -> str:
     """Create a clean dark-slate fallback frame if Scene 1 visual generation fails."""
     jpg_path = str(pathlib.Path(dest_file).with_suffix(".jpg"))
     img = Image.new("RGB", (render.W, render.H), (20, 26, 36))
-    img.save(jpg_path, format="JPEG", quality=90)
+    img.save(jpg_path, format="JPEG", quality=95)
     return jpg_path
+
+
+def _extract_thumbnail_source(media_paths: list[str], work: pathlib.Path) -> str | None:
+    """Return the first JPG visual, or extract frame 1 from the first MP4 clip."""
+    first_still = next((p for p in media_paths if p.lower().endswith(".jpg")), None)
+    if first_still and os.path.exists(first_still):
+        return first_still
+    if not media_paths:
+        return None
+    extracted = work / "thumb_src.jpg"
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", media_paths[0], "-vframes", "1", "-q:v", "2", str(extracted)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if extracted.exists():
+            return str(extracted)
+    except Exception:
+        pass
+    return None
 
 
 def make_one(cfg, st, dry_run):
@@ -126,7 +150,7 @@ def make_one(cfg, st, dry_run):
     narration = " ".join(s["text"].strip() for s in scenes)
     audio = work / "voice.mp3"
     voice = cfg["voice"]
-    rate = cfg.get("voice_rate", "+5%")
+    rate = cfg.get("voice_rate", "+6%")
     pitch = cfg.get("voice_pitch", "+0Hz")
 
     try:
@@ -161,7 +185,7 @@ def make_one(cfg, st, dry_run):
                     seed=seed + i,
                     duration_sec=scene_dur,
                     aspect_ratio=aspect_ratio,
-                    resolution=cfg.get("omni_resolution", "720p"),
+                    resolution=cfg.get("omni_resolution", "1080p"),
                     model=cfg.get("omni_model", "gemini-omni-1.2-flash"),
                     delay=float(cfg.get("omni_delay_seconds", 2)),
                     visual_type=vtype,
@@ -239,15 +263,15 @@ def make_one(cfg, st, dry_run):
         durs=durs,
         subtitles=bool(cfg.get("subtitles", True)),
         music_mood=data.get("music_mood"),
-        music_volume=float(cfg.get("music_volume", 0.12)),
+        music_volume=float(cfg.get("music_volume", 0.13)),
     )
 
     thumb_path = None
-    first_still = next((p for p in media_paths if p.lower().endswith(".jpg")), None)
-    if first_still and hasattr(imagegen, "make_thumbnail"):
+    thumb_src = _extract_thumbnail_source(media_paths, work)
+    if thumb_src and hasattr(imagegen, "make_thumbnail"):
         try:
             thumb_path = imagegen.make_thumbnail(
-                first_still,
+                thumb_src,
                 data.get("thumbnail_hook") or data["title"],
                 str(work / "thumb.jpg"),
             )
