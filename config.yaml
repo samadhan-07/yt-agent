@@ -13,13 +13,13 @@ enable_google_search: true        # ground scripts in real-time Google Search re
 # ---- Video Generation Backend ("omni" or "images") ----
 video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = still images
 omni_model: gemini-omni-1.2-flash
-omni_resolution: 720p             # "720p" (720x1280) or "1080p" (1080x1920)
+omni_resolution: 1080p            # Full 1080x1920 HD output (instead of upscaled 720p)
 omni_delay_seconds: 2
-omni_fallback_images: true        # fall back to image mode if Omni hits quota/rate limit
+omni_fallback_images: true        # fall back to HD image mode if Omni hits quota/rate limit
 
-# ---- High-Contrast Cinematic Visual Styles (stops mobile swipes) ----
-visual_style: "cinematic hyper-realistic editorial photography, dramatic chiaroscuro lighting, rich deep shadows and vibrant golden-cyan highlights, sharp central focal subject, 35mm lens depth of field, vertical 9:16, portrait composition, no text, no captions, no logos"
-nature_style: "dramatic National Geographic style nature cinematography, aerial perspective, storm light over ocean or mountains, ultra-crisp 8k detail, moody atmospheric contrast, vertical 9:16, portrait composition, no text, no people, no logos"
+# ---- High-Definition Crystal-Clear Visual Styles (no grain/noise) ----
+visual_style: "cinematic hyper-realistic editorial photography, dramatic chiaroscuro lighting, rich deep shadows and vibrant golden-cyan highlights, sharp central focal subject, 85mm prime lens, crystal clear 4K HD detail, razor-sharp focus, crisp textures, vertical 9:16, portrait composition, no text, no captions, no logos"
+nature_style: "dramatic National Geographic style nature photography, aerial perspective, storm light over ocean or mountains, crystal clear 4K HD detail, razor-sharp focus, vivid natural colors, vertical 9:16, portrait composition, no text, no people, no logos"
 
 # ---- Background Audio ----
 music_volume: 0.13                # subtle cinematic tension bed (13%) beneath narration
