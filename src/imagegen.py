@@ -1,5 +1,5 @@
-"""Dynamic visual generator supporting:
-1. 'illustration' / 'nature': Native Gemini Image generation (GEMINI_API_KEY) + Pexels + local fallback
+"""Dynamic HD visual generator supporting:
+1. 'illustration' / 'nature': Native Gemini 2K/HD Image generation + Pexels originals + clean fallback
 2. 'quote': Local editorial typographic quote card rendered with Pillow
 """
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
@@ -16,9 +16,10 @@ from google.genai import types
 _last_call = 0.0
 _gemini_image_unavailable = False
 
+# Prioritize 2K-capable Gemini image models first for maximum clarity
 GEMINI_IMAGE_MODELS = [
-    "gemini-2.5-flash-image",
     "gemini-3.1-flash-image-preview",
+    "gemini-2.5-flash-image",
     "gemini-3.1-flash-lite-image",
 ]
 
@@ -60,10 +61,17 @@ def _load_font(size: int, italic: bool = False):
     return ImageFont.load_default()
 
 
+def _polish_hd(img: Image.Image, sharpness: float = 1.12, contrast: float = 1.03) -> Image.Image:
+    """Apply subtle micro-contrast and edge clarity without introducing artifacts."""
+    img = ImageEnhance.Contrast(img).enhance(contrast)
+    img = ImageEnhance.Sharpness(img).enhance(sharpness)
+    return img
+
+
 def render_quote_card(
     quote_text: str, author: str, dest: str, seed: int, width: int = 1080, height: int = 1920
 ) -> str:
-    """Render an atmospheric minimalist quote card with subtle film grain."""
+    """Render a crisp, ultra-clean typographic quote card."""
     c_outer, c_inner, accent = QUOTE_PALETTES[seed % len(QUOTE_PALETTES)]
     is_vertical = height > width
 
@@ -75,9 +83,10 @@ def render_quote_card(
     for ch in range(3):
         bg[:, :, ch] = c_inner[ch] * (1.0 - dist) + c_outer[ch] * dist
 
+    # Minimal dithering (1.5) to prevent gradient banding while keeping the background clean
     np_rng = np.random.default_rng(seed)
-    grain = np_rng.normal(0.0, 4.2, size=(height, width, 1))
-    bg = np.clip(bg + grain, 0, 255).astype(np.uint8)
+    dither = np_rng.normal(0.0, 1.5, size=(height, width, 1))
+    bg = np.clip(bg + dither, 0, 255).astype(np.uint8)
 
     img = Image.fromarray(bg, mode="RGB")
     draw = ImageDraw.Draw(img)
@@ -127,12 +136,12 @@ def render_quote_card(
         aw = bbox[2] - bbox[0]
         draw.text(((width - aw) // 2, cur_y), attr, font=a_font, fill=accent)
 
-    img.save(dest, format="JPEG", quality=94)
+    img.save(dest, format="JPEG", quality=98, subsampling=0)
     return str(dest)
 
 
 def _render_procedural_art(dest: str, seed: int, width: int, height: int) -> str:
-    """Instant minimalist surrealist landscape fallback so a scene never fails."""
+    """Clean, grain-free minimalist landscape fallback."""
     c_outer, c_inner, accent = QUOTE_PALETTES[seed % len(QUOTE_PALETTES)]
     rng = np.random.default_rng(seed)
 
@@ -145,27 +154,26 @@ def _render_procedural_art(dest: str, seed: int, width: int, height: int) -> str
         base_grad = c_outer[ch] * (1.0 - y * 0.55) + c_inner[ch] * (y * 0.55)
         bg[:, :, ch] = base_grad + (accent[ch] - base_grad) * (0.42 * glow)
 
-    grain = rng.normal(0.0, 4.5, size=(height, width, 1))
-    bg = np.clip(bg + grain, 0, 255).astype(np.uint8)
+    dither = rng.normal(0.0, 1.5, size=(height, width, 1))
+    bg = np.clip(bg + dither, 0, 255).astype(np.uint8)
     img = Image.fromarray(bg, mode="RGB")
     draw = ImageDraw.Draw(img, "RGBA")
 
-    # Minimalist geometric celestial orb & horizon silhouette
     cx = int(width * (0.38 + 0.24 * ((seed % 5) / 4.0)))
     cy = int(height * 0.36)
     r = int(min(width, height) * 0.13)
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(*accent, 195))
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(*accent, 210))
 
     horizon_y = int(height * 0.64)
-    draw.rectangle([0, horizon_y, width, height], fill=(*c_outer, 240))
-    draw.line([(0, horizon_y), (width, horizon_y)], fill=(*accent, 110), width=2)
+    draw.rectangle([0, horizon_y, width, height], fill=(*c_outer, 245))
+    draw.line([(0, horizon_y), (width, horizon_y)], fill=(*accent, 140), width=3)
 
-    img.convert("RGB").save(dest, format="JPEG", quality=92)
+    img.convert("RGB").save(dest, format="JPEG", quality=98, subsampling=0)
     return str(dest)
 
 
 def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int) -> str | None:
-    """Optional real nature photo via Pexels if PEXELS_API_KEY is configured."""
+    """Optional real HD nature photo via Pexels if PEXELS_API_KEY is configured."""
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not pexels_key:
         return None
@@ -182,8 +190,9 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
         if not photos:
             return None
         chosen = photos[seed % len(photos)]
-        src_url = chosen["src"].get("large2x") or chosen["src"].get("original")
-        img_resp = requests.get(src_url, timeout=40)
+        # Download full uncompressed original first for maximum HD sharpness
+        src_url = chosen["src"].get("original") or chosen["src"].get("large2x")
+        img_resp = requests.get(src_url, timeout=45)
         img_resp.raise_for_status()
         img = Image.open(io.BytesIO(img_resp.content)).convert("RGB")
 
@@ -199,7 +208,8 @@ def _try_pexels_nature(query: str, dest: str, seed: int, width: int, height: int
             top = (src_h - new_h) // 2
             img = img.crop((0, top, src_w, top + new_h))
         img = img.resize((width, height), Image.Resampling.LANCZOS)
-        img.save(dest, format="JPEG", quality=92)
+        img = _polish_hd(img, sharpness=1.08, contrast=1.02)
+        img.save(dest, format="JPEG", quality=98, subsampling=0)
         return str(dest)
     except Exception:
         return None
@@ -209,21 +219,35 @@ def _call_gemini_image(model_name: str, full_prompt: str, aspect_ratio: str, des
     api_key = os.environ["GEMINI_API_KEY"]
     try:
         opts = types.HttpOptions(
-            timeout=40_000,
+            timeout=45_000,
             retry_options=types.HttpRetryOptions(attempts=1),
         )
     except Exception:
-        opts = {"timeout": 40_000}
+        opts = {"timeout": 45_000}
     client = genai.Client(api_key=api_key, http_options=opts)
 
-    resp = client.models.generate_content(
-        model=model_name,
-        contents=[full_prompt],
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(aspect_ratio=aspect_ratio),
-        ),
-    )
+    # Request 2K HD resolution first; fall back to default size if model only supports 1K
+    try:
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=[full_prompt],
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"],
+                image_config=types.ImageConfig(aspect_ratio=aspect_ratio, image_size="2K"),
+            ),
+        )
+    except Exception as e:
+        if "image_size" in str(e) or "400" in str(e):
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=[full_prompt],
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE"],
+                    image_config=types.ImageConfig(aspect_ratio=aspect_ratio),
+                ),
+            )
+        else:
+            raise
 
     parts = list(getattr(resp, "parts", None) or [])
     if not parts and getattr(resp, "candidates", None):
@@ -236,7 +260,8 @@ def _call_gemini_image(model_name: str, full_prompt: str, aspect_ratio: str, des
             img = Image.open(io.BytesIO(raw)).convert("RGB")
             if img.size != (width, height):
                 img = img.resize((width, height), Image.Resampling.LANCZOS)
-            img.save(dest, format="JPEG", quality=92)
+            img = _polish_hd(img, sharpness=1.12, contrast=1.03)
+            img.save(dest, format="JPEG", quality=98, subsampling=0)
             return str(dest)
 
     raise RuntimeError(f"{model_name} returned no image bytes")
@@ -271,7 +296,10 @@ def generate(
         active_style = style
 
     aspect_ratio = "9:16" if height > width else "16:9"
-    full = f"{prompt}. {active_style}. No text, no letters, no watermarks."
+    full = (
+        f"{prompt}. {active_style}. "
+        "Ultra-sharp focus, crystal clear 4K HD resolution, clean smooth details, no blur, no noise, no grain, no text, no watermarks."
+    )
 
     if not _gemini_image_unavailable and os.environ.get("GEMINI_API_KEY"):
         wait = 2.0 - (time.time() - _last_call)
@@ -283,12 +311,12 @@ def generate(
             pool = ThreadPoolExecutor(max_workers=1)
             fut = pool.submit(_call_gemini_image, g_model, full, aspect_ratio, dest, width, height)
             try:
-                res = fut.result(timeout=45)
+                res = fut.result(timeout=50)
                 pool.shutdown(wait=False)
                 return res
             except FutureTimeout:
                 pool.shutdown(wait=False)
-                print(f"WARN: {g_model} timed out (>45s)", flush=True)
+                print(f"WARN: {g_model} timed out (>50s)", flush=True)
             except Exception as e:
                 pool.shutdown(wait=False)
                 err_str = str(e)
@@ -302,11 +330,12 @@ def generate(
 
 
 def make_thumbnail(bg_image_path: str, hook_text: str, dest: str) -> str:
-    """Create a 1280x720 preview/cover image from Scene 1's artwork."""
+    """Create a 1280x720 HD preview/cover image from Scene 1's artwork."""
     tw, th = 1280, 720
     base = Image.open(bg_image_path).convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
     base = ImageEnhance.Contrast(base).enhance(1.18)
-    base = ImageEnhance.Color(base).enhance(1.15).convert("RGBA")
+    base = ImageEnhance.Color(base).enhance(1.15)
+    base = ImageEnhance.Sharpness(base).enhance(1.12).convert("RGBA")
 
     grad = np.zeros((th, tw, 4), dtype=np.uint8)
     alpha_ramp = np.linspace(225, 15, tw, dtype=np.uint8)
@@ -334,5 +363,5 @@ def make_thumbnail(bg_image_path: str, hook_text: str, dest: str) -> str:
         draw.text((92 + 3, y + 3), line, font=font, fill=(8, 10, 16))
         draw.text((92, y), line, font=font, fill=(248, 244, 236))
 
-    composed.save(dest, format="JPEG", quality=93, optimize=True)
+    composed.save(dest, format="JPEG", quality=98, subsampling=0, optimize=True)
     return str(dest)
