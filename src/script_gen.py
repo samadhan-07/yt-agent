@@ -1,12 +1,13 @@
-import json, os, random, sys, time, requests
+import datetime, json, os, random, re, sys, time, requests
 
-PROMPT = """You write {secs}-second viral vertical YouTube Shorts scripts for a philosophical storytelling and existential psychology channel.
-The narrator speaks in a calm, intimate, deeply empathetic voice—never lecturing or using clickbait hype.
+PROMPT = """You write {secs}-second viral vertical YouTube Shorts scripts for a high-retention live world intelligence, science, technology, and global affairs channel.
+Today's date is {today}. Use Google Search grounding to verify real, up-to-date global facts, recent breakthroughs, live statistics, or current world developments.
+The narrator speaks in a crisp, confident, documentary voice—never using clickbait lies or slow academic intros.
 Series name: {series}
 Channel niche: {niche}
 Style: {style}
 Language of ALL narration, the title, thumbnail_hook, quote text, and the description: {lang}.
-Narration length: strictly about {words} words in total (about {secs} seconds when spoken at a crisp, natural pace—MUST stay under {max_secs} seconds).
+Narration length: strictly about {words} words in total (about {secs} seconds when spoken at a crisp pace—MUST stay under {max_secs} seconds).
 {topic_line}
 {format_line}
 
@@ -14,39 +15,39 @@ Earlier videos - do NOT repeat or closely resemble these:
 {past}
 {winners}
 Rules:
-- FIRST 2 SECONDS HOOK & FAST SHORTS PACING (Critical for retention):
-  * Scene 1 (2-Second Curiosity Hook — 8 to 10 words): Start mid-thought with a striking psychological paradox, quiet question, or relatable inner conflict that directly matches the title. Zero greetings, zero slow setup.
-  * Scenes 2 to {max_scenes} (Rapid Visual Cuts — 8 to 11 words per scene, ~3.5 seconds each): Keep every scene tight and visual so the image changes every 3 to 4 seconds. Deliver one piercing insight from thinkers like Albert Camus, Søren Kierkegaard, Carl Jung, Fyodor Dostoevsky, Viktor Frankl, Franz Kafka, Alan Watts, or Stoics.
+- FIRST 2 SECONDS PATTERN-INTERRUPT HOOK (Critical to stop viewers from swiping away):
+  * Scene 1 (2-Second Hook — 8 to 10 words): Open immediately with a jaw-dropping live fact, concrete number, or direct "Right now..." / "You..." statement that triggers instant curiosity. Zero greetings, zero "Today we will talk about...".
+  * Scenes 2 to {max_scenes} (Rapid Visual Cuts — 8 to 11 words per scene, ~3.5 seconds each): Keep every scene packed with concrete, verifiable real-world information so the visual changes every 3 to 4 seconds.
 - SEAMLESS LOOP ENDING (Critical for replay watch time):
-  * Design the final scene's last 4 to 6 words so they flow grammatically straight back into Scene 1's opening words when the Short auto-replays (for example, ending with "...and that is the exact reason why" leading seamlessly into Scene 1's "you keep overthinking things you cannot control.").
-- Write for the EAR: use rhythmic, vivid sentences with natural pauses.
+  * Design the final scene's last 4 to 6 words so they flow grammatically straight back into Scene 1's opening words when the Short auto-replays (for example, ending with "...and that is the exact reason why" leading seamlessly into Scene 1's "ninety-nine percent of the internet travels under the ocean.").
+- Write for the EAR: use punchy, clear sentences with natural pauses. Never cite URLs or bracketed source numbers in the spoken text.
 - Hit the target length of ~{words} words across {min_scenes} to {max_scenes} scenes. Never exceed {hard_cap} words.
 - DYNAMIC VISUAL MIX: Vary "visual_type" naturally across the scenes:
-  * "illustration" (~70% of scenes): surrealist editorial metaphor matching the exact line (always use "illustration" for Scenes 1 and 2).
-  * "nature" (~20% of scenes): moody, atmospheric vertical nature scene during reflective shifts after Scene 2.
-  * "quote" (~10% of scenes, 1 scene max, placed after Scene 2): a typographic quote card highlighting a philosopher's aphorism or the single sharpest realization.
-- image_prompt: Required in English for every scene. For "illustration", describe a high-contrast vertical portrait surrealist metaphor with one bold centered focal object. For "nature", describe a moody vertical landscape in English. Never include text, letters, or watermarks in image_prompt.
+  * "illustration" (~70% of scenes): cinematic, hyper-realistic visual depiction of the exact world event, technology, or object (always use "illustration" for Scenes 1 and 2).
+  * "nature" (~20% of scenes): dramatic National Geographic style aerial or planetary shot when discussing Earth, climate, energy, or global scale.
+  * "quote" (~10% of scenes, 1 scene max, placed after Scene 2): a clean data/fact card displaying one verified stat, milestone, or famous scientist/leader quote.
+- image_prompt: Required in English for every scene. Describe a dramatic, high-contrast vertical 9:16 cinematic scene with one bold centered focal subject. Never include text, letters, numbers, or watermarks in image_prompt.
 - thumbnail_hook: A punchy 3 to 5 word intrigue phrase in {lang} that pairs with Scene 1's artwork.
-- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 10 words, and quote_author as the thinker's name). Leave as "" for other visual types.
-- music_mood: choose the background soundtrack vibe ("melancholic_piano", "hopeful_ambient", "cinematic_wonder", or "calm_lofi").
-- JSON ESCAPING: Never put unescaped double-quote characters (") inside string values—use single quotes (') if quoting a word inside narration.
+- quote_text & quote_author: Required when visual_type is "quote" (keep quote_text concise, max 10 words, and quote_author as the source/person). Leave as "" for other visual types.
+- music_mood: choose the background soundtrack vibe ("cinematic_wonder", "hopeful_ambient", "melancholic_piano", or "calm_lofi").
+- JSON ESCAPING: Never put unescaped double-quote characters (") inside string values—use single quotes (') if quoting inside narration.
 
 Return ONLY valid JSON with this exact shape:
 {{
-  "title": "max 52 chars, high-curiosity psychological title in {lang} that triggers self-reflection (never give away the answer, no #Shorts)",
+  "title": "max 52 chars, high-curiosity factual title in {lang} that sparks instant interest (no #Shorts)",
   "thumbnail_hook": "3 to 5 word bold curiosity phrase in {lang}",
-  "description": "2 reflective sentences summarizing the Short's theme plus 1 engaging question to spark comments",
+  "description": "2 informative sentences summarizing the live world fact plus 1 question to spark comments",
   "hashtags": ["3 to 5 relevant single-word tags without #"],
-  "music_mood": "one of: melancholic_piano, hopeful_ambient, cinematic_wonder, calm_lofi",
-  "visual_style": "one consistent vertical 9:16 art direction used for illustration scenes",
+  "music_mood": "one of: cinematic_wonder, hopeful_ambient, melancholic_piano, calm_lofi",
+  "visual_style": "one consistent vertical 9:16 cinematic visual direction",
   "scenes": [
     {{
       "text": "Spoken lines (8 to 11 words for fast ~3.5s pacing)",
       "visual_type": "one of: illustration, nature, quote",
-      "emotion": "one of: contemplative, melancholic, curious, serene, hopeful, awe",
-      "image_prompt": "English vertical 9:16 visual description for illustration or nature",
-      "quote_text": "Short quote if visual_type is quote, otherwise empty string",
-      "quote_author": "Author name if visual_type is quote, otherwise empty string"
+      "emotion": "one of: curious, awe, contemplative, hopeful, serene, melancholic",
+      "image_prompt": "English vertical 9:16 cinematic visual description",
+      "quote_text": "Short stat or quote if visual_type is quote, otherwise empty string",
+      "quote_author": "Source or person if visual_type is quote, otherwise empty string"
     }}
   ]
 }}
@@ -72,27 +73,42 @@ def _model_chain(cfg):
 
 def _clean_json_text(text):
     t = text.strip()
-    if t.startswith("```json"):
-        t = t.split("```json")[1].split("```")[0].strip()
-    elif t.startswith("```"):
-        t = t.split("```")[1].split("```")[0].strip()
+    if "```json" in t:
+        t = t.split("```json", 1)[1].split("```", 1)[0].strip()
+    elif "```" in t:
+        t = t.split("```", 1)[1].split("```", 1)[0].strip()
+
+    # Extract outermost JSON object in case search grounding prepends/appends commentary
+    start = t.find("{")
+    end = t.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        t = t[start : end + 1]
     return t
+
+
+def _strip_citations(text: str) -> str:
+    # Remove any accidental [1], [2, 3] grounding markers from spoken TTS text
+    return re.sub(r"\s*\[\d+(?:,\s*\d+)*\]", "", text).strip()
 
 
 def _parse_and_validate(resp_json, max_words=None, min_scenes_req=5):
     try:
-        text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
+        parts = resp_json["candidates"][0]["content"]["parts"]
+        text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
     except (KeyError, IndexError, TypeError):
         raise ValueError(f"No candidate text in response: {str(resp_json)[:300]}")
     data = json.loads(_clean_json_text(text))
     assert data.get("title") and len(data.get("scenes", [])) >= min_scenes_req, "script too short/incomplete"
 
-    mood = str(data.get("music_mood", "melancholic_piano")).strip().lower()
-    data["music_mood"] = mood if mood in VALID_MOODS else "melancholic_piano"
-    data["thumbnail_hook"] = str(data.get("thumbnail_hook", "")).strip() or data["title"][:32]
+    data["title"] = _strip_citations(str(data["title"]))
+    data["description"] = _strip_citations(str(data.get("description", "")))
+    mood = str(data.get("music_mood", "cinematic_wonder")).strip().lower()
+    data["music_mood"] = mood if mood in VALID_MOODS else "cinematic_wonder"
+    data["thumbnail_hook"] = _strip_citations(str(data.get("thumbnail_hook", "")).strip()) or data["title"][:32]
 
     for idx, s in enumerate(data["scenes"]):
-        assert s.get("text", "").strip(), f"empty text in scene {idx}"
+        s["text"] = _strip_citations(str(s.get("text", "")))
+        assert s["text"], f"empty text in scene {idx}"
         vtype = str(s.get("visual_type", "illustration")).strip().lower()
         if vtype not in VALID_VISUAL_TYPES:
             vtype = "illustration"
@@ -101,19 +117,19 @@ def _parse_and_validate(resp_json, max_words=None, min_scenes_req=5):
         s["visual_type"] = vtype
 
         if vtype == "quote":
-            q_text = str(s.get("quote_text", "")).strip()
+            q_text = _strip_citations(str(s.get("quote_text", "")).strip())
             if not q_text:
                 q_text = s["text"].split(".")[0].strip() + "."
             s["quote_text"] = q_text
-            s["quote_author"] = str(s.get("quote_author", "")).strip()
-            s["image_prompt"] = s.get("image_prompt", "").strip() or "minimalist twilight horizon"
+            s["quote_author"] = _strip_citations(str(s.get("quote_author", "")).strip())
+            s["image_prompt"] = s.get("image_prompt", "").strip() or "dramatic earth horizon from orbit"
         else:
             assert s.get("image_prompt", "").strip(), f"empty image_prompt in scene {idx}"
             s["quote_text"] = ""
             s["quote_author"] = ""
 
-        emo = str(s.get("emotion", "contemplative")).strip().lower()
-        s["emotion"] = emo if emo in VALID_EMOTIONS else "contemplative"
+        emo = str(s.get("emotion", "curious")).strip().lower()
+        s["emotion"] = emo if emo in VALID_EMOTIONS else "curious"
 
     if max_words:
         n = sum(len(s["text"].split()) for s in data["scenes"])
@@ -128,8 +144,10 @@ def _word_count(data):
 def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
     key = os.environ["GEMINI_API_KEY"]
     target = int(cfg.get("target_seconds", 20))
+    use_search = bool(cfg.get("enable_google_search", True))
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%B %d, %Y")
+
     if target <= 25:
-        # ~50-55 words across 5-6 scenes = ~3.5s per visual cut and ~19-21s total duration
         words = max(42, int(target * 2.65))
         min_scenes = 5
         max_scenes = 6
@@ -154,12 +172,13 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
     winners_block = ""
     if winners:
         winners_block = (
-            "Titles that resonated most with viewers (match this depth, never repeat them):\n"
+            "Titles that resonated most with viewers (match this hook energy, never repeat them):\n"
             + "\n".join(f"- {t}" for t in winners)
             + "\n"
         )
 
     base_prompt = PROMPT.format(
+        today=today,
         series=cfg.get("series", ""),
         niche=cfg["niche"],
         style=cfg.get("style_notes", ""),
@@ -174,28 +193,36 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
         winners=winners_block,
         format_line=(f"Narrative format for this episode: {fmt}" if fmt else ""),
         topic_line=(
-            f"Explore this specific theme/topic: {topic}"
+            f"Research and cover this live world topic: {topic}"
             if topic
-            else "Choose a fresh, deeply relatable existential or psychological theme (such as overthinking, quiet loneliness, nostalgia, letting go of control, or finding meaning in an absurd world)."
+            else "Search the live web for a fascinating, current world development, scientific/space breakthrough, economic shift, or global infrastructure fact happening right now."
         ),
     )
 
     feedback = ""
 
-    def make_body():
-        return {
-            "contents": [{"parts": [{"text": base_prompt + feedback}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "temperature": 0.9,
-                "maxOutputTokens": 4096,
-            },
+    def make_body(with_search=True, with_json_mime=True):
+        gen_cfg = {
+            "temperature": 0.85,
+            "maxOutputTokens": 4096,
         }
+        if with_json_mime:
+            gen_cfg["responseMimeType"] = "application/json"
+        body = {
+            "contents": [{"parts": [{"text": base_prompt + feedback}]}],
+            "generationConfig": gen_cfg,
+        }
+        if with_search:
+            body["tools"] = [{"google_search": {}}]
+        return body
 
     deadline = time.time() + MAX_TOTAL_SECONDS
     errors = []
     for model in _model_chain(cfg):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        search_active = use_search
+        json_mime_active = True
+
         for attempt in range(1, TRIES_PER_MODEL + 1):
             tag = f"{model} (try {attempt}/{TRIES_PER_MODEL})"
             try:
@@ -206,7 +233,12 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                         + "s:\n  "
                         + "\n  ".join(errors)
                     )
-                r = requests.post(url, params={"key": key}, json=make_body(), timeout=90)
+                r = requests.post(
+                    url,
+                    params={"key": key},
+                    json=make_body(with_search=search_active, with_json_mime=json_mime_active),
+                    timeout=90,
+                )
 
                 if r.status_code in RETRYABLE:
                     msg = f"HTTP {r.status_code}: {r.text[:200]}"
@@ -216,6 +248,12 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                         wait = BASE_WAIT * (2 ** (attempt - 1)) + random.uniform(0, 3)
                         print(f"   retrying in {wait:.0f}s...", flush=True)
                         time.sleep(wait)
+                    continue
+
+                if r.status_code == 400 and search_active and json_mime_active:
+                    # Some model revisions require omitting responseMimeType when google_search is attached
+                    print(f"WARN {tag} -> HTTP 400 with search+JSON mime; retrying with search + text JSON", flush=True)
+                    json_mime_active = False
                     continue
 
                 if r.status_code == 404:
@@ -228,7 +266,8 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                     raise RuntimeError(f"{model} returned HTTP {r.status_code}: {r.text[:300]}")
 
                 r.raise_for_status()
-                data = _parse_and_validate(r.json(), max_words=hard_cap, min_scenes_req=min_scenes)
+                resp_json = r.json()
+                data = _parse_and_validate(resp_json, max_words=hard_cap, min_scenes_req=min_scenes)
                 n = _word_count(data)
                 if n > soft_cap:
                     print(
@@ -238,8 +277,13 @@ def generate(cfg, past_titles, topic=None, winners=None, fmt=None):
                 mix = {}
                 for sc in data["scenes"]:
                     mix[sc["visual_type"]] = mix.get(sc["visual_type"], 0) + 1
+                grounded = bool(
+                    resp_json.get("candidates", [{}])[0]
+                    .get("groundingMetadata", {})
+                    .get("webSearchQueries")
+                )
                 print(
-                    f"Script generated with {model} ({n} words, {len(data['scenes'])} scenes, mix={mix})",
+                    f"Script generated with {model} ({n} words, {len(data['scenes'])} scenes, mix={mix}, live_search={grounded})",
                     flush=True,
                 )
                 return data
