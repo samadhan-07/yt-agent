@@ -75,7 +75,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def _motion(i, n, visual_type="illustration"):
-    """Gentle Ken Burns motion for still image / quote card fallback scenes."""
+    """Gentle Ken Burns motion for still image / quote card scenes."""
     if visual_type == "quote":
         return f"1.00+0.03*on/{n}", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
     mode = i % 4
@@ -171,7 +171,7 @@ def render(
     durs=None,
     subtitles=True,
     music_mood=None,
-    music_volume=0.12,
+    music_volume=0.13,
 ):
     workdir = pathlib.Path(workdir).resolve()
     if durs is None:
@@ -194,17 +194,20 @@ def render(
         cursor += d
 
         n = max(int(round(d * FPS)), 2)
-        fade_d = 0.25 if H > W else 0.45
+        fade_d = 0.20 if H > W else 0.45
         fade_out_st = max(0.1, d - fade_d)
+        # Keep Scene 1 at full 100% brightness on frame 1 (no black fade-in)
+        fade_in_filter = "" if i == 0 else f"fade=t=in:st=0:d={fade_d:.2f},"
         seg = f"seg{i}.mp4"
         is_video_clip = pathlib.Path(media_path).suffix.lower() in VIDEO_EXT
 
         if is_video_clip:
             vf = (
-                f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+                f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop={W}:{H},"
                 f"fps={FPS},"
-                f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
+                f"unsharp=5:5:0.45:5:5:0.0,"
+                f"{fade_in_filter}fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
                 f"setsar=1,format=yuv420p"
             )
             _run(
@@ -223,9 +226,9 @@ def render(
                     "-c:v",
                     "libx264",
                     "-preset",
-                    "veryfast",
+                    "medium",
                     "-crf",
-                    "21",
+                    "18",
                     seg,
                 ],
                 cwd=workdir,
@@ -233,10 +236,11 @@ def render(
         else:
             z, x, y = _motion(i, n, visual_type=vtype)
             vf = (
-                f"scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
+                f"scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop={W * 3 // 2}:{H * 3 // 2},"
                 f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={W}x{H}:fps={FPS},"
-                f"fade=t=in:st=0:d={fade_d:.2f},fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
+                f"unsharp=5:5:0.45:5:5:0.0,"
+                f"{fade_in_filter}fade=t=out:st={fade_out_st:.2f}:d={fade_d:.2f},"
                 f"setsar=1,format=yuv420p"
             )
             _run(
@@ -253,9 +257,9 @@ def render(
                     "-c:v",
                     "libx264",
                     "-preset",
-                    "veryfast",
+                    "medium",
                     "-crf",
-                    "21",
+                    "18",
                     seg,
                 ],
                 cwd=workdir,
@@ -340,9 +344,11 @@ def render(
         "-c:v",
         "libx264",
         "-preset",
-        "veryfast",
+        "medium",
         "-crf",
-        "21",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
         "-c:a",
         "aac",
         "-b:a",
