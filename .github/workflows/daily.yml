@@ -6,7 +6,6 @@ on:
     # Each run makes ONE video and books the next free public slot (config.yaml: publish_times_ist).
     - cron: "47 11 * * *"    # 11:47 IST -> goes public 17:17 IST
     - cron: "23 14 * * *"    # 14:23 IST -> goes public 19:53 IST
-    - cron: "30 7 * * *"    # 17:30 IST -> goes public 08:00 IST next morning
   workflow_dispatch:
     inputs:
       topic:
