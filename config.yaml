@@ -8,7 +8,7 @@ target_seconds: 20                # 20-second high-retention Short (~52 words, 5
 videos_per_run: 1                 # run 2x/day via GitHub Actions cron
 
 # ---- Live Web Grounding ----
-enable_google_search: true        # ground scripts in real-time Google Search results
+enable_google_search: false       # MUST be false on Free Tier (Google Search grounding requires Paid Tier; true causes HTTP 429)
 
 # ---- Video Generation Backend ("omni" or "images") ----
 video_backend: omni               # "omni" = Gemini Omni 1.2 Flash video clips; "images" = still images
@@ -24,8 +24,8 @@ nature_style: "dramatic National Geographic style nature photography, aerial per
 # ---- Background Audio ----
 music_volume: 0.13                # subtle cinematic tension bed (13%) beneath narration
 
-# ---- LLM (Google AI Studio) ----
-gemini_models: ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
+# ---- LLM (Google AI Studio — matched to active Free-Tier RPD quotas) ----
+gemini_models: ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]
 
 # ---- Fallback AI images ----
 image_model: flux
